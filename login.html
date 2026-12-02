@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in · Campus Lost &amp; Found</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎒</text></svg>">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+  <main class="auth">
+    <section class="auth-side">
+      <span class="eyebrow" style="align-self:flex-start">🎒 Campus Lost &amp; Found</span>
+      <h1>Every lost thing deserves a way home.</h1>
+      <p>Join your campus community to report lost items, claim found ones, and chat safely to arrange the hand-over.</p>
+      <ul class="perks">
+        <li><span class="ic" id="perk1"></span>Post a lost or found item in under a minute</li>
+        <li><span class="ic" id="perk2"></span>Verification questions stop the wrong person claiming</li>
+        <li><span class="ic" id="perk3"></span>Chat in the app — no need to share your number</li>
+      </ul>
+    </section>
+
+    <section class="auth-main">
+      <div class="auth-box">
+        <h2 id="auth-title">Welcome back</h2>
+        <p id="auth-sub">Log in to post items and claim what's yours.</p>
+
+        <div class="segment" role="tablist">
+          <button role="tab" data-panel="signin" aria-selected="true">Log in</button>
+          <button role="tab" data-panel="signup" aria-selected="false">Create account</button>
+        </div>
+
+        <form id="signin" class="form">
+          <label>Email
+            <span class="input-icon"><span class="i-mail"></span><input type="email" name="email" autocomplete="email" required placeholder="you@college.edu"></span>
+          </label>
+          <div class="form" style="gap:.4rem">
+            <span class="label-row"><label for="signin-password">Password</label><button class="btn-link" type="button" id="forgot">Forgot password?</button></span>
+            <span class="input-icon"><span class="i-lock"></span><input id="signin-password" type="password" name="password" autocomplete="current-password" required placeholder="Your password"></span>
+          </div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit">Log in</button>
+        </form>
+
+        <form id="signup" class="form" hidden>
+          <label>Full name
+            <span class="input-icon"><span class="i-user"></span><input name="name" autocomplete="name" required maxlength="60" placeholder="Priya Sharma"></span>
+          </label>
+          <label>Email
+            <span class="input-icon"><span class="i-mail"></span><input type="email" name="email" autocomplete="email" required placeholder="you@college.edu"></span>
+          </label>
+          <label>Password
+            <span class="input-icon"><span class="i-lock"></span><input type="password" name="password" autocomplete="new-password" required minlength="6" placeholder="At least 6 characters"></span>
+          </label>
+          <button class="btn btn-primary btn-lg btn-block" type="submit">Create account</button>
+          <p class="hint" style="margin:0;text-align:center">We'll send you an email to verify your address.</p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initPage, toast, icon } from "./js/ui.js";
+    import { signIn, signUp, resetPassword, authErrorMessage } from "./js/auth.js";
+
+    // Only allow redirects to our own pages, e.g. "item.html?id=abc".
+    const rawNext = new URLSearchParams(location.search).get("next") || "";
+    const next = /^[a-z-]+\.html(\?[\w=&%.-]*)?$/i.test(rawNext) ? rawNext : "index.html";
+
+    const session = await initPage({ footer: false });
+    if (session.user) location.replace(next);
+
+    for (const [cls, name] of [["i-mail", "mail"], ["i-lock", "lock"], ["i-user", "user"]]) {
+      document.querySelectorAll(`.${cls}`).forEach((el) => (el.outerHTML = icon(name, 17)));
+    }
+    document.getElementById("perk1").innerHTML = icon("camera");
+    document.getElementById("perk2").innerHTML = icon("shield");
+    document.getElementById("perk3").innerHTML = icon("chat");
+
+    const forms = { signin: document.getElementById("signin"), signup: document.getElementById("signup") };
+    const copy = {
+      signin: ["Welcome back", "Log in to post items and claim what's yours."],
+      signup: ["Create your account", "It's free and takes less than a minute."],
+    };
+    const tabs = document.querySelectorAll('[role="tab"]');
+    function showPanel(panel) {
+      tabs.forEach((t) => t.setAttribute("aria-selected", String(t.dataset.panel === panel)));
+      for (const [name, form] of Object.entries(forms)) form.hidden = name !== panel;
+      [document.getElementById("auth-title").textContent, document.getElementById("auth-sub").textContent] = copy[panel];
+    }
+    tabs.forEach((tab) => tab.addEventListener("click", () => showPanel(tab.dataset.panel)));
+    if (location.hash === "#signup") showPanel("signup");
+
+    async function submitWith(form, action) {
+      const button = form.querySelector('button[type="submit"]');
+      button.disabled = true;
+      try {
+        await action(Object.fromEntries(new FormData(form)));
+        location.href = next;
+      } catch (err) {
+        toast(authErrorMessage(err), "error");
+        button.disabled = false;
+      }
+    }
+
+    forms.signin.addEventListener("submit", (e) => {
+      e.preventDefault();
+      submitWith(forms.signin, ({ email, password }) => signIn(email.trim(), password));
+    });
+
+    forms.signup.addEventListener("submit", (e) => {
+      e.preventDefault();
+      submitWith(forms.signup, ({ name, email, password }) => signUp(name.trim(), email.trim(), password));
+    });
+
+    document.getElementById("forgot").addEventListener("click", async () => {
+      const email = forms.signin.email.value.trim();
+      if (!email) {
+        toast("Type your email above first, then click “Forgot password?”.");
+        forms.signin.email.focus();
+        return;
+      }
+      try {
+        await resetPassword(email);
+        toast("Password reset email sent. Check your inbox.", "success");
+      } catch (err) {
+        toast(authErrorMessage(err), "error");
+      }
+    });
+  </script>
+</body>
+</html>

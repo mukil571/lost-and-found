@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Item · Campus Lost &amp; Found</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎒</text></svg>">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+  <main class="container" id="root">
+    <div class="detail" aria-hidden="true">
+      <div class="detail-media sk"></div>
+      <div>
+        <div class="sk" style="width:30%;height:14px"></div>
+        <div class="sk" style="width:80%;height:34px;margin:1rem 0"></div>
+        <div class="sk" style="width:100%;height:120px"></div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import {
+      initPage, escapeHtml, formatDate, badges, claimBadge, photoHtml, toast, icon, avatar,
+      categoryEmoji, statusTimeline, timeAgo, emptyState,
+    } from "./js/ui.js";
+    import { getItem, setItemStatus, deleteItem, reportItem } from "./js/items.js";
+    import { createClaim, findMyClaim } from "./js/claims.js";
+
+    const session = await initPage();
+    const uid = session.user?.uid;
+    const root = document.getElementById("root");
+    const id = new URLSearchParams(location.search).get("id");
+    let item = id ? await getItem(id).catch(() => null) : null;
+
+    if (!item) {
+      root.innerHTML = emptyState("🕵️", "Item not found", "It may have been deleted or removed by an admin.",
+        `<a class="btn btn-primary" href="index.html">Back to browse</a>`);
+    } else {
+      render();
+    }
+
+    function render() {
+      document.title = `${item.title} · Campus Lost & Found`;
+      const lost = item.type === "lost";
+      root.innerHTML = `
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="index.html">Browse</a>${icon("chevronRight", 14)}
+          <a href="index.html?type=${item.type}">${lost ? "Lost" : "Found"} items</a>${icon("chevronRight", 14)}
+          <span class="trunc">${escapeHtml(item.title)}</span>
+        </nav>
+        <article class="detail">
+          <div class="detail-media">
+            ${photoHtml(item)}
+            <span class="type-pill ${item.type}">${lost ? "Lost" : "Found"}</span>
+            ${item.atOffice ? `<span class="office-pill">${icon("shield", 13)} At security office</span>` : ""}
+          </div>
+          <div>
+            <div>${badges(item)}</div>
+            <h1 class="detail-title">${escapeHtml(item.title)}</h1>
+            <p class="detail-sub">${categoryEmoji(item.category)} ${escapeHtml(item.category)} · posted ${timeAgo(item.createdAt)}</p>
+
+            ${item.status !== "removed" ? statusTimeline(item) : ""}
+
+            <div class="fact-grid">
+              <div class="fact"><span class="ic">${icon("pin")}</span><div><small>${lost ? "Last seen at" : "Found at"}</small><strong>${escapeHtml(item.location)}</strong></div></div>
+              <div class="fact"><span class="ic">${icon("calendar")}</span><div><small>${lost ? "Date lost" : "Date found"}</small><strong>${formatDate(item.date)}</strong></div></div>
+            </div>
+
+            ${item.description ? `<p class="section-label">Description</p><p class="description">${escapeHtml(item.description)}</p>` : ""}
+
+            <p class="section-label">Posted by</p>
+            <div class="poster">
+              ${avatar(item.ownerName, "avatar-lg")}
+              <div><strong>${escapeHtml(item.ownerName)}</strong><span>${item.atOffice ? "Item is kept at the Security Office" : `Posted on ${formatDate(item.createdAt)}`}</span></div>
+            </div>
+
+            <div id="actions"></div>
+          </div>
+        </article>`;
+      renderActions();
+    }
+
+    async function renderActions() {
+      const box = document.getElementById("actions");
+      const loginNext = encodeURIComponent(`item.html?id=${item.id}`);
+
+      if (!uid) {
+        box.innerHTML = `
+          <div class="panel">
+            <h2>${item.type === "found" ? "Is this yours?" : "Have you seen this?"}</h2>
+            <p class="muted">Log in to ${item.type === "found" ? "claim this item" : "tell the owner you found it"}. It's free and takes a few seconds.</p>
+            <a class="btn btn-primary btn-lg btn-block" href="login.html?next=${loginNext}">Log in to continue</a>
+          </div>`;
+        return;
+      }
+
+      if (uid === item.ownerId) {
+        const canReturn = item.status === "open" || item.status === "claimed";
+        box.innerHTML = `
+          <div class="panel">
+            <h2>${icon("user")} This is your post</h2>
+            ${item.status === "removed" ? `<p class="notice">${icon("alert")} An admin removed this post. It is hidden from others.</p>` : ""}
+            <div class="actions">
+              ${canReturn ? `<button class="btn btn-primary" data-action="returned">${icon("check", 16)} Mark as returned</button>` : ""}
+              ${item.status !== "removed" ? `<a class="btn btn-ghost" href="post.html?edit=${item.id}">${icon("edit", 16)} Edit</a>` : ""}
+              <button class="btn btn-danger" data-action="delete">${icon("trash", 16)} Delete</button>
+            </div>
+            <a href="my-items.html?tab=received">See claims on your posts →</a>
+          </div>`;
+        box.addEventListener("click", ownerAction);
+        return;
+      }
+
+      const existing = await findMyClaim(item.id, uid).catch(() => null);
+      let html = "";
+      if (existing) {
+        const text = {
+          pending: `Waiting for ${escapeHtml(item.ownerName)} to review your message. We'll show it under My items.`,
+          accepted: "Accepted! Chat with the poster to arrange the hand-over.",
+          rejected: "The poster didn’t think this was a match.",
+        }[existing.status];
+        html = `
+          <div class="panel">
+            <h2>Your ${item.type === "found" ? "claim" : "message"} ${claimBadge(existing.status)}</h2>
+            <p class="muted">${text}</p>
+            ${existing.status === "accepted" ? `<a class="btn btn-primary btn-block" href="messages.html?claim=${existing.id}">${icon("chat", 16)} Open chat</a>` : ""}
+          </div>`;
+      } else if (item.status === "open") {
+        const found = item.type === "found";
+        const question = found && item.verificationQuestion
+          ? `<p class="notice">${icon("shield")} <span>The finder asks: <strong>${escapeHtml(item.verificationQuestion)}</strong></span></p>`
+          : "";
+        html = `
+          <form class="panel" id="claim-form">
+            <h2>${found ? "Is this yours?" : "Have you found this?"}</h2>
+            ${question}
+            <label>${found ? (item.verificationQuestion ? "Your answer" : "Describe it so the finder knows it's yours") : "Where did you find it, and where is it now?"}
+              <textarea name="answer" rows="3" required maxlength="1000"
+                placeholder="${found ? "e.g. There's a sticker of a cat on the back and my name on the inside." : "e.g. Found it on a bench outside the canteen. I've kept it with me."}"></textarea>
+            </label>
+            <button class="btn btn-primary btn-lg" type="submit">${icon("send", 16)} ${found ? "Claim this item" : "I found this"}</button>
+            <p class="hint">${escapeHtml(item.ownerName)} will review your message. If they accept, you can chat to arrange the hand-over.</p>
+          </form>`;
+      } else {
+        html = `<div class="panel"><p class="muted">This item is no longer available to claim.</p></div>`;
+      }
+
+      html += `
+        <details class="report">
+          <summary>${icon("flag", 15)} Report this post</summary>
+          <form id="report-form">
+            <label>Reason
+              <select name="reason" required>
+                <option value="">Choose a reason…</option>
+                <option>Spam or fake post</option>
+                <option>Inappropriate content</option>
+                <option>Contains personal information</option>
+                <option>Other</option>
+              </select>
+            </label>
+            <button class="btn btn-ghost" type="submit">Send report</button>
+          </form>
+        </details>`;
+      box.innerHTML = html;
+
+      document.getElementById("claim-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const button = e.target.querySelector('button[type="submit"]');
+        button.disabled = true;
+        try {
+          await createClaim(item, session, e.target.answer.value.trim());
+          toast("Sent! You'll see the reply under My items.", "success");
+          renderActions();
+        } catch (err) {
+          toast(err.message, "error");
+          button.disabled = false;
+        }
+      });
+
+      document.getElementById("report-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          await reportItem(item, uid, e.target.reason.value);
+          e.target.closest("details").outerHTML = `<p class="hint" style="margin-top:1rem">Thanks — an admin will review this post.</p>`;
+        } catch (err) {
+          toast(err.message, "error");
+        }
+      });
+    }
+
+    async function ownerAction(e) {
+      const action = e.target.closest("[data-action]")?.dataset.action;
+      if (!action) return;
+      try {
+        if (action === "returned" && confirm("Mark this item as returned? It will be hidden from browse.")) {
+          await setItemStatus(item.id, "returned");
+          item = await getItem(item.id);
+          toast("Marked as returned. 🎉", "success");
+          render();
+        }
+        if (action === "delete" && confirm("Delete this post permanently?")) {
+          await deleteItem(item);
+          location.href = "my-items.html";
+        }
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    }
+  </script>
+</body>
+</html>

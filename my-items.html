@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My items · Campus Lost &amp; Found</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎒</text></svg>">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+  <main class="container narrow">
+    <div class="page-head">
+      <div>
+        <h1>My items</h1>
+        <p>Your posts, and the claims people have sent about them.</p>
+      </div>
+      <a class="btn btn-primary" href="post.html" id="new-btn">Report item</a>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="posts" aria-selected="true">My posts</button>
+      <button role="tab" data-tab="received" aria-selected="false">Claims on my posts <span class="count" id="pending-count" hidden></span></button>
+      <button role="tab" data-tab="sent" aria-selected="false">Claims I sent</button>
+    </div>
+    <div id="panel" class="list"></div>
+  </main>
+
+  <script type="module">
+    import {
+      initPage, escapeHtml, formatDate, badges, claimBadge, photoHtml, toast, icon, avatar, emptyState, timeAgo,
+    } from "./js/ui.js";
+    import { listMyItems, setItemStatus, deleteItem } from "./js/items.js";
+    import { listClaimsReceived, listClaimsSent, respondToClaim, withdrawClaim } from "./js/claims.js";
+
+    const { user } = await initPage({ require: "user" });
+    document.getElementById("new-btn").insertAdjacentHTML("afterbegin", icon("plus", 16));
+    const panel = document.getElementById("panel");
+    const tabs = document.querySelectorAll('[role="tab"]');
+    let current = new URLSearchParams(location.search).get("tab") || "posts";
+    let data = [];
+
+    const btn = (action, label, cls = "btn-ghost", ic = "") =>
+      `<button class="btn ${cls} btn-sm" data-action="${action}">${ic ? icon(ic, 15) : ""}${label}</button>`;
+    const loadingRows = () => Array.from({ length: 3 }, () => `
+      <div class="list-item" aria-hidden="true"><div class="thumb sk"></div>
+        <div class="grow"><div class="sk" style="width:25%;height:12px"></div><div class="sk" style="width:60%;height:16px;margin:.6rem 0"></div><div class="sk" style="width:40%;height:12px"></div></div></div>`).join("");
+
+    const views = {
+      posts: {
+        load: () => listMyItems(user.uid),
+        empty: () => emptyState("📝", "No posts yet", "Lost or found something? Post it and the campus will help.",
+          `<a class="btn btn-primary" href="post.html">Report an item</a>`),
+        row: (it) => {
+          const actions = [];
+          if (it.status === "open" || it.status === "claimed") actions.push(btn("returned", "Mark returned", "btn-primary", "check"));
+          if (it.status !== "removed") actions.push(`<a class="btn btn-ghost btn-sm" href="post.html?edit=${it.id}">${icon("edit", 15)}Edit</a>`);
+          if (it.status === "claimed" || it.status === "returned") actions.push(btn("reopen", "Reopen", "btn-ghost", "rotate"));
+          actions.push(btn("delete", "Delete", "btn-danger", "trash"));
+          return `
+            <div class="list-item" data-id="${it.id}">
+              <a class="thumb" href="item.html?id=${it.id}" tabindex="-1">${photoHtml(it)}</a>
+              <div class="grow">
+                <div>${badges(it)}</div>
+                <h3><a href="item.html?id=${it.id}">${escapeHtml(it.title)}</a></h3>
+                <p class="meta"><span>${icon("pin", 14)}${escapeHtml(it.location)}</span><span>${icon("calendar", 14)}${formatDate(it.date)}</span><span>${icon("clock", 14)}Posted ${timeAgo(it.createdAt)}</span></p>
+                ${it.status === "removed" ? `<p class="notice" style="margin-top:.6rem">${icon("alert")} An admin removed this post.</p>` : ""}
+                <div class="actions">${actions.join("")}</div>
+              </div>
+            </div>`;
+        },
+      },
+      received: {
+        load: () => listClaimsReceived(user.uid),
+        empty: () => emptyState("📬", "No claims yet", "When someone claims your found item or says they found your lost one, it shows up here."),
+        row: (c) => `
+          <div class="list-item" data-id="${c.id}">
+            ${avatar(c.claimantName, "avatar-lg")}
+            <div class="grow">
+              <div>${claimBadge(c.status)} <span class="hint">${timeAgo(c.createdAt)}</span></div>
+              <h3>${escapeHtml(c.claimantName)} ${c.itemType === "found" ? "says this is theirs" : "says they found it"}</h3>
+              <p class="meta"><span>${icon("tag", 14)}<a href="item.html?id=${c.itemId}">${escapeHtml(c.itemTitle)}</a></span></p>
+              ${c.question ? `<p class="claim-q">Your question: <strong>${escapeHtml(c.question)}</strong></p>` : ""}
+              <blockquote>${escapeHtml(c.answer)}</blockquote>
+              <div class="actions">
+                ${c.status === "pending" ? btn("accept", "Accept", "btn-primary", "check") + btn("reject", "Not a match", "btn-ghost", "x") : ""}
+                ${c.status === "accepted" ? `<a class="btn btn-primary btn-sm" href="messages.html?claim=${c.id}">${icon("chat", 15)}Open chat</a>` : ""}
+              </div>
+            </div>
+          </div>`,
+      },
+      sent: {
+        load: () => listClaimsSent(user.uid),
+        empty: () => emptyState("🔎", "You haven't claimed anything", "Browse found items — maybe yours is already waiting.",
+          `<a class="btn btn-primary" href="index.html?type=found">Browse found items</a>`),
+        row: (c) => `
+          <div class="list-item" data-id="${c.id}">
+            ${avatar(c.posterName, "avatar-lg")}
+            <div class="grow">
+              <div>${claimBadge(c.status)} <span class="hint">${timeAgo(c.createdAt)}</span></div>
+              <h3><a href="item.html?id=${c.itemId}">${escapeHtml(c.itemTitle)}</a></h3>
+              <p class="meta"><span>${icon("user", 14)}Posted by ${escapeHtml(c.posterName)}</span></p>
+              <blockquote>${escapeHtml(c.answer)}</blockquote>
+              <div class="actions">
+                ${c.status === "accepted" ? `<a class="btn btn-primary btn-sm" href="messages.html?claim=${c.id}">${icon("chat", 15)}Open chat</a>` : ""}
+                ${c.status === "pending" ? btn("withdraw", "Withdraw", "btn-ghost", "x") : ""}
+              </div>
+            </div>
+          </div>`,
+      },
+    };
+
+    async function updatePendingCount() {
+      const received = current === "received" ? data : await listClaimsReceived(user.uid).catch(() => []);
+      const pending = received.filter((c) => c.status === "pending").length;
+      const badge = document.getElementById("pending-count");
+      badge.hidden = !pending;
+      badge.textContent = pending;
+      badge.classList.toggle("hot", pending > 0);
+    }
+
+    async function show(tab) {
+      if (!views[tab]) tab = "posts";
+      current = tab;
+      tabs.forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === tab)));
+      history.replaceState(null, "", `?tab=${tab}`);
+      panel.innerHTML = loadingRows();
+      try {
+        data = await views[tab].load();
+        panel.innerHTML = data.length ? data.map(views[tab].row).join("") : views[tab].empty();
+      } catch (err) {
+        console.error(err);
+        panel.innerHTML = emptyState("⚠️", "Couldn't load", escapeHtml(err.message));
+      }
+      updatePendingCount();
+    }
+
+    panel.addEventListener("click", async (e) => {
+      const button = e.target.closest("button[data-action]");
+      if (!button) return;
+      const id = button.closest("[data-id]").dataset.id;
+      const record = data.find((d) => d.id === id);
+      const action = button.dataset.action;
+      button.disabled = true;
+      try {
+        if (action === "returned") {
+          await setItemStatus(id, "returned");
+          toast("Marked as returned. 🎉", "success");
+        } else if (action === "reopen") await setItemStatus(id, "open");
+        else if (action === "delete") {
+          if (!confirm("Delete this post permanently?")) return (button.disabled = false);
+          await deleteItem(record);
+        } else if (action === "accept") {
+          await respondToClaim(record, "accepted");
+          toast("Accepted. You can now chat to arrange the hand-over.", "success");
+        } else if (action === "reject") await respondToClaim(record, "rejected");
+        else if (action === "withdraw") await withdrawClaim(id);
+        show(current);
+      } catch (err) {
+        toast(err.message, "error");
+        button.disabled = false;
+      }
+    });
+
+    tabs.forEach((t) => t.addEventListener("click", () => show(t.dataset.tab)));
+    show(current);
+  </script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Messages · Campus Lost &amp; Found</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎒</text></svg>">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+  <main class="container narrow" id="root"></main>
+
+  <script type="module">
+    import { initPage, escapeHtml, toast, newestFirst, icon, avatar, emptyState, timeAgo } from "./js/ui.js";
+    import { getClaim, listClaimsReceived, listClaimsSent, sendMessage, watchMessages } from "./js/claims.js";
+    import { getItem, setItemStatus } from "./js/items.js";
+
+    const claimId = new URLSearchParams(location.search).get("claim");
+    const session = await initPage({ require: "user", footer: !claimId });
+    const uid = session.user.uid;
+    const root = document.getElementById("root");
+
+    if (claimId) openChat(claimId);
+    else listConversations();
+
+    async function listConversations() {
+      root.innerHTML = `
+        <div class="page-head"><div><h1>Messages</h1><p>Chats open once a claim is accepted.</p></div></div>
+        <div class="list">${Array.from({ length: 3 }, () => `
+          <div class="list-item" aria-hidden="true"><div class="avatar avatar-lg sk"></div>
+            <div class="grow"><div class="sk" style="width:50%;height:15px"></div><div class="sk" style="width:30%;height:12px;margin-top:.5rem"></div></div></div>`).join("")}</div>`;
+      try {
+        const [received, sent] = await Promise.all([listClaimsReceived(uid), listClaimsSent(uid)]);
+        const chats = [...received, ...sent].filter((c) => c.status === "accepted").sort(newestFirst);
+        root.querySelector(".list").innerHTML = chats.length
+          ? chats.map((c) => {
+              const other = c.posterId === uid ? c.claimantName : c.posterName;
+              return `
+                <a class="list-item" href="messages.html?claim=${c.id}">
+                  ${avatar(other, "avatar-lg")}
+                  <div class="grow">
+                    <h3 class="trunc">${escapeHtml(other)}</h3>
+                    <p class="meta"><span>${icon("tag", 14)}${escapeHtml(c.itemTitle)}</span><span>${icon("clock", 14)}${timeAgo(c.updatedAt || c.createdAt)}</span></p>
+                  </div>
+                  <span class="muted">${icon("chevronRight")}</span>
+                </a>`;
+            }).join("")
+          : emptyState("💬", "No conversations yet", "A chat opens when a claim is accepted. Check whether anyone has responded to your posts.",
+              `<a class="btn btn-primary" href="my-items.html?tab=received">View claims</a>`);
+      } catch (err) {
+        root.querySelector(".list").innerHTML = emptyState("⚠️", "Couldn't load messages", escapeHtml(err.message));
+      }
+    }
+
+    async function openChat(id) {
+      const claim = await getClaim(id).catch(() => null);
+      if (!claim) {
+        root.innerHTML = emptyState("🕵️", "Conversation not found", "", `<a class="btn btn-primary" href="messages.html">Back to messages</a>`);
+        return;
+      }
+      const iAmPoster = claim.posterId === uid;
+      const other = iAmPoster ? claim.claimantName : claim.posterName;
+      root.innerHTML = `
+        <div class="chat">
+          <div class="chat-head">
+            <a class="icon-btn" href="messages.html" aria-label="Back to messages">${icon("arrowLeft")}</a>
+            ${avatar(other)}
+            <div class="grow">
+              <h1 class="trunc">${escapeHtml(other)}</h1>
+              <p class="meta trunc"><span>${icon("tag", 13)}<a href="item.html?id=${claim.itemId}">${escapeHtml(claim.itemTitle)}</a></span></p>
+            </div>
+            <div class="actions" id="chat-actions"></div>
+          </div>
+          <div class="chat-log" id="log" aria-live="polite"></div>
+          <form class="chat-form" id="chat-form">
+            <label class="sr-only" for="msg">Message</label>
+            <input id="msg" maxlength="1000" autocomplete="off" required placeholder="Write a message…">
+            <button class="btn btn-primary" type="submit" aria-label="Send">${icon("send", 16)}<span>Send</span></button>
+          </form>
+        </div>`;
+
+      const log = document.getElementById("log");
+      const form = document.getElementById("chat-form");
+
+      if (claim.status !== "accepted") {
+        log.innerHTML = `<p class="notice">${icon("info")} The chat opens once the poster accepts this claim.</p>`;
+        form.hidden = true;
+        return;
+      }
+
+      if (iAmPoster) {
+        const item = await getItem(claim.itemId).catch(() => null);
+        const actions = document.getElementById("chat-actions");
+        if (item?.status === "returned") {
+          actions.innerHTML = '<span class="badge badge-found">Returned</span>';
+        } else if (item) {
+          actions.innerHTML = `<button class="btn btn-success btn-sm">${icon("check", 15)}Mark returned</button>`;
+          actions.firstElementChild.addEventListener("click", async () => {
+            if (!confirm("Has the item been handed over?")) return;
+            try {
+              await setItemStatus(claim.itemId, "returned");
+              actions.innerHTML = '<span class="badge badge-found">Returned</span>';
+              toast("Marked as returned. 🎉", "success");
+            } catch (err) {
+              toast(err.message, "error");
+            }
+          });
+        }
+      }
+
+      const tip = `<p class="notice">${icon("shield")} <span>Meet somewhere public on campus — like the Security Office — to hand over the item. Never share passwords or payment details.</span></p>`;
+      watchMessages(id, (messages) => {
+        log.innerHTML = tip + messages.map((m) => {
+          const mine = m.senderId === uid;
+          return `
+            <div class="msg-row ${mine ? "mine" : ""}">
+              ${mine ? "" : avatar(m.senderName, "avatar-sm")}
+              <div class="msg"><span class="msg-text">${escapeHtml(m.text)}</span><time>${m.createdAt ? m.createdAt.toDate().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : ""}</time></div>
+            </div>`;
+        }).join("");
+        log.scrollTop = log.scrollHeight;
+      }, (err) => toast(`Chat error: ${err.message}`, "error"));
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const input = form.msg;
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = "";
+        try {
+          await sendMessage(id, session, text);
+        } catch (err) {
+          input.value = text;
+          toast(err.message, "error");
+        }
+      });
+    }
+  </script>
+</body>
+</html>

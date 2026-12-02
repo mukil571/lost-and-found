@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin · Campus Lost &amp; Found</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎒</text></svg>">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+  <main class="container">
+    <div class="page-head">
+      <div>
+        <h1>Admin dashboard</h1>
+        <p>Moderate posts, review reports and manage the security office inventory.</p>
+      </div>
+      <a class="btn btn-primary" href="post.html?office=1" id="office-btn">Log item handed in at the office</a>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <section class="section">
+      <div class="section-head"><h2>🚩 Reported posts</h2></div>
+      <div class="table-wrap" id="reports"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>📦 All items</h2>
+        <div class="inline-filters">
+          <label class="sr-only" for="item-search">Search items</label>
+          <input type="search" id="item-search" placeholder="Search title or poster">
+          <label class="sr-only" for="item-status">Status</label>
+          <select id="item-status">
+            <option value="">All statuses</option>
+            <option value="open">Open</option>
+            <option value="claimed">Claim in progress</option>
+            <option value="returned">Returned</option>
+            <option value="removed">Removed</option>
+            <option value="office">At security office</option>
+          </select>
+        </div>
+      </div>
+      <div class="table-wrap" id="items"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>👥 Users</h2></div>
+      <div class="table-wrap" id="users"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initPage, escapeHtml, formatDate, badges, toast, debounce, icon, avatar } from "./js/ui.js";
+    import { setItemStatus } from "./js/items.js";
+    import { getStats, listAllItems, listReports, dismissReport, listUsers, setUserRole } from "./js/admin.js";
+
+    const { user } = await initPage({ require: "admin" });
+    document.getElementById("office-btn").insertAdjacentHTML("afterbegin", icon("shield", 16));
+    const statTile = (tone, ic, num, label) =>
+      `<div class="stat-tile tone-${tone}"><span class="ic">${icon(ic, 22)}</span><div><div class="num">${num}</div><div class="label">${label}</div></div></div>`;
+    document.getElementById("stats").innerHTML = [
+      ["lost", "alert"], ["found", "sparkle"], ["primary", "check"], ["warn", "flag"],
+    ].map(([tone, ic]) => statTile(tone, ic, '<span class="sk" style="display:inline-block;width:40px;height:26px"></span>', "&nbsp;")).join("");
+    const $ = (id) => document.getElementById(id);
+    const btn = (action, label, cls = "btn-ghost") =>
+      `<button class="btn ${cls} btn-sm" data-action="${action}">${label}</button>`;
+    const emptyRow = (cols, text) => `<tr><td colspan="${cols}" class="muted">${text}</td></tr>`;
+    let items = [];
+
+    async function loadStats() {
+      try {
+        const s = await getStats();
+        $("stats").innerHTML = [
+          statTile("lost", "alert", s.lost, "Open lost items"),
+          statTile("found", "sparkle", s.found, "Open found items"),
+          statTile("primary", "check", s.returned, "Returned this month"),
+          statTile("warn", "flag", s.reports, "Pending reports"),
+        ].join("");
+      } catch (err) {
+        console.error(err);
+        $("stats").innerHTML = `<p class="error">Couldn't load stats: ${escapeHtml(err.message)}</p>`;
+      }
+    }
+
+    async function loadReports() {
+      const reports = await listReports();
+      $("reports").innerHTML = `
+        <table>
+          <thead><tr><th>Item</th><th>Reason</th><th>Reported</th><th>Actions</th></tr></thead>
+          <tbody>${reports.length ? reports.map((r) => `
+            <tr data-id="${r.id}" data-item="${r.itemId}">
+              <td><a href="item.html?id=${r.itemId}">${escapeHtml(r.itemTitle)}</a></td>
+              <td>${escapeHtml(r.reason)}</td>
+              <td>${formatDate(r.createdAt)}</td>
+              <td><div class="actions">${btn("remove-reported", "Remove post", "btn-danger")}${btn("dismiss", "Dismiss")}</div></td>
+            </tr>`).join("") : emptyRow(4, "No reports. 👍")}</tbody>
+        </table>`;
+    }
+
+    async function loadItems() {
+      items = await listAllItems();
+      renderItems();
+    }
+
+    function renderItems() {
+      const q = $("item-search").value.trim().toLowerCase();
+      const status = $("item-status").value;
+      const rows = items.filter((it) => {
+        if (status === "office" ? !it.atOffice : status && it.status !== status) return false;
+        return !q || `${it.title} ${it.ownerName}`.toLowerCase().includes(q);
+      });
+      $("items").innerHTML = `
+        <table>
+          <thead><tr><th>Item</th><th>Status</th><th>Location</th><th>Posted by</th><th>Posted</th><th>Actions</th></tr></thead>
+          <tbody>${rows.length ? rows.map((it) => `
+            <tr data-item="${it.id}">
+              <td><a href="item.html?id=${it.id}">${escapeHtml(it.title)}</a></td>
+              <td>${badges(it)}${it.status === "open" ? '<span class="badge badge-info">Open</span>' : ""}</td>
+              <td>${escapeHtml(it.location)}</td>
+              <td><span class="cell-user">${avatar(it.ownerName, "avatar-xs")}${escapeHtml(it.ownerName)}</span></td>
+              <td>${formatDate(it.createdAt)}</td>
+              <td><div class="actions">
+                ${it.status === "removed" ? btn("restore", "Restore") : btn("remove", "Remove", "btn-danger")}
+                ${it.status === "open" || it.status === "claimed" ? btn("returned", "Mark returned") : ""}
+              </div></td>
+            </tr>`).join("") : emptyRow(6, "No items match.")}</tbody>
+        </table>`;
+    }
+
+    async function loadUsers() {
+      const users = await listUsers();
+      $("users").innerHTML = `
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Actions</th></tr></thead>
+          <tbody>${users.map((u) => `
+            <tr data-user="${u.id}">
+              <td><span class="cell-user">${avatar(u.name, "avatar-sm")}${escapeHtml(u.name)}</span></td>
+              <td>${escapeHtml(u.email)}</td>
+              <td>${u.role === "admin" ? '<span class="badge badge-info">Admin</span>' : "Student"}</td>
+              <td>${formatDate(u.createdAt)}</td>
+              <td>${u.id === user.uid ? '<span class="muted">You</span>'
+                : u.role === "admin" ? btn("demote", "Remove admin") : btn("promote", "Make admin")}</td>
+            </tr>`).join("")}</tbody>
+        </table>`;
+    }
+
+    document.querySelector("main").addEventListener("click", async (e) => {
+      const button = e.target.closest("button[data-action]");
+      if (!button) return;
+      const row = button.closest("tr");
+      const action = button.dataset.action;
+      button.disabled = true;
+      try {
+        switch (action) {
+          case "remove":
+            await setItemStatus(row.dataset.item, "removed");
+            break;
+          case "restore":
+            await setItemStatus(row.dataset.item, "open");
+            break;
+          case "returned":
+            await setItemStatus(row.dataset.item, "returned");
+            break;
+          case "remove-reported":
+            await setItemStatus(row.dataset.item, "removed");
+            await dismissReport(row.dataset.id);
+            break;
+          case "dismiss":
+            await dismissReport(row.dataset.id);
+            break;
+          case "promote":
+          case "demote":
+            if (!confirm(action === "promote" ? "Give this user admin access?" : "Remove admin access?")) {
+              button.disabled = false;
+              return;
+            }
+            await setUserRole(row.dataset.user, action === "promote" ? "admin" : "student");
+            await loadUsers();
+            toast("Role updated.", "success");
+            return;
+        }
+        toast("Done.", "success");
+        await Promise.all([loadStats(), loadReports(), loadItems()]);
+      } catch (err) {
+        toast(err.message, "error");
+        button.disabled = false;
+      }
+    });
+
+    $("item-search").addEventListener("input", debounce(renderItems));
+    $("item-status").addEventListener("change", renderItems);
+
+    loadStats();
+    Promise.all([loadReports(), loadItems(), loadUsers()]).catch((err) => {
+      console.error(err);
+      toast(`Couldn't load admin data: ${err.message}`, "error");
+    });
+  </script>
+</body>
+</html>

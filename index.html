@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campus Lost &amp; Found</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎒</text></svg>">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header id="navbar"></header>
+  <main class="container">
+    <section class="hero">
+      <div class="hero-grid">
+        <div>
+          <span class="eyebrow">✨ Your campus lost &amp; found, online</span>
+          <h1>Lost it? Found it?<br>Let's get it back.</h1>
+          <p class="lead">Search everything students and staff have reported around campus, or post an item in under a minute.</p>
+          <form class="hero-search" id="hero-search" role="search">
+            <span id="search-icon"></span>
+            <label class="sr-only" for="q">Search items</label>
+            <input id="q" name="q" type="search" placeholder="Try “black wallet”, “calculator”, “hostel keys”…" autocomplete="off">
+            <button class="btn" type="submit">Search</button>
+          </form>
+          <div class="hero-links">
+            <span>Popular:</span>
+            <button type="button" data-quick="ID Card">🪪 ID cards</button>
+            <button type="button" data-quick="Keys">🔑 Keys</button>
+            <button type="button" data-quick="Electronics">💻 Electronics</button>
+            <button type="button" data-quick="Water Bottle">🥤 Bottles</button>
+          </div>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="float-card fc-1"><span class="emoji">🎒</span><div><strong>Black backpack</strong><span>Library · 2nd floor</span></div><span class="pill" style="background:#d8f6e9;color:#047857">FOUND</span></div>
+          <div class="float-card fc-2"><span class="emoji">🔑</span><div><strong>Hostel keys + keychain</strong><span>Canteen · yesterday</span></div><span class="pill" style="background:#ffe4ea;color:#be123c">LOST</span></div>
+          <div class="float-card fc-3"><span class="emoji">🎉</span><div><strong>Returned to owner</strong><span>AirPods case · Labs</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="stat-strip" id="stats">
+      <div class="stat-tile tone-lost"><span class="ic" id="ic-lost"></span><div><div class="num" id="stat-lost">–</div><div class="label">Items lost</div></div></div>
+      <div class="stat-tile tone-found"><span class="ic" id="ic-found"></span><div><div class="num" id="stat-found">–</div><div class="label">Items found</div></div></div>
+      <div class="stat-tile tone-primary"><span class="ic" id="ic-week"></span><div><div class="num" id="stat-week">–</div><div class="label">Posted this week</div></div></div>
+    </div>
+
+    <section id="browse">
+      <div class="browse-head">
+        <div>
+          <h2>Browse items</h2>
+          <p class="muted" id="result-count" aria-live="polite">Loading…</p>
+        </div>
+        <div class="segment" role="tablist" aria-label="Item type">
+          <button role="tab" data-type="lost" aria-selected="true"><span class="dot"></span>Lost <span class="count" id="count-lost"></span></button>
+          <button role="tab" data-type="found" aria-selected="false"><span class="dot"></span>Found <span class="count" id="count-found"></span></button>
+        </div>
+      </div>
+
+      <div class="chips" id="chips" role="group" aria-label="Category"></div>
+
+      <form id="filters" class="toolbar">
+        <label>Location
+          <select name="location"><option value="">Anywhere on campus</option></select>
+        </label>
+        <label>From
+          <input type="date" name="from">
+        </label>
+        <label>To
+          <input type="date" name="to">
+        </label>
+        <label>Sort
+          <select name="sort">
+            <option value="">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </label>
+        <button type="reset" class="btn btn-ghost" id="clear-btn">Clear all</button>
+      </form>
+
+      <div id="grid" class="grid"></div>
+      <div class="center"><button id="more" class="btn btn-ghost" hidden>Load more</button></div>
+    </section>
+
+    <section class="how" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <p>Three steps from “I lost it” to “I got it back”.</p>
+      <div class="steps">
+        <div class="step-card"><div class="ic" id="ic-step1"></div><h3>Report it</h3><p>Post what you lost or found with a photo, the place and the date. It takes under a minute.</p></div>
+        <div class="step-card"><div class="ic" id="ic-step2"></div><h3>Prove it's yours</h3><p>Claimants answer a question only the real owner would know, so items go back to the right person.</p></div>
+        <div class="step-card"><div class="ic" id="ic-step3"></div><h3>Meet &amp; return</h3><p>Chat in the app and meet somewhere safe on campus, like the Security Office.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import {
+      initPage, CATEGORIES, LOCATIONS, fillSelect, itemCard, skeletonCards, escapeHtml,
+      debounce, icon, categoryEmoji, emptyState, toMillis,
+    } from "./js/ui.js";
+    import { listOpenItems } from "./js/items.js";
+    import { applyFilters, syncFiltersToUrl } from "./js/search.js";
+
+    // Static icons
+    const setIcon = (id, name, size = 22) => (document.getElementById(id).innerHTML = icon(name, size));
+    setIcon("search-icon", "search", 20);
+    setIcon("ic-lost", "alert"); setIcon("ic-found", "sparkle"); setIcon("ic-week", "trending");
+    setIcon("ic-step1", "camera"); setIcon("ic-step2", "shield"); setIcon("ic-step3", "chat");
+
+    const PAGE_SIZE = 20;
+    const form = document.getElementById("filters");
+    const heroForm = document.getElementById("hero-search");
+    const qInput = document.getElementById("q");
+    const grid = document.getElementById("grid");
+    const count = document.getElementById("result-count");
+    const more = document.getElementById("more");
+    const chips = document.getElementById("chips");
+    const tabs = document.querySelectorAll('[role="tab"]');
+    const cache = {};
+    let results = [];
+    let shown = PAGE_SIZE;
+    let category = "";
+
+    fillSelect(form.location, LOCATIONS);
+    grid.innerHTML = skeletonCards(8);
+    await initPage();
+
+    // Category chips
+    chips.innerHTML = [["", "✨", "All"], ...CATEGORIES.map((c) => [c, categoryEmoji(c), c])]
+      .map(([value, emoji, label]) => `<button type="button" class="chip" data-cat="${escapeHtml(value)}" aria-pressed="false">${emoji} ${escapeHtml(label)}</button>`)
+      .join("");
+    const selectChip = () => chips.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.cat === category)));
+
+    // Restore state from the URL (?type=found&q=wallet&category=Keys ...)
+    const params = new URLSearchParams(location.search);
+    let type = params.get("type") === "found" ? "found" : "lost";
+    qInput.value = params.get("q") || "";
+    category = CATEGORIES.includes(params.get("category")) ? params.get("category") : "";
+    for (const name of ["location", "from", "to", "sort"]) if (params.get(name)) form[name].value = params.get(name);
+    selectChip();
+
+    const currentFilters = () => ({ ...Object.fromEntries(new FormData(form)), q: qInput.value.trim(), category });
+
+    async function loadAll() {
+      try {
+        const [lost, found] = await Promise.all([listOpenItems("lost"), listOpenItems("found")]);
+        Object.assign(cache, { lost, found });
+      } catch (err) {
+        console.error(err);
+        grid.innerHTML = emptyState("⚠️", "Couldn't load items", escapeHtml(err.message));
+        count.textContent = "";
+        return;
+      }
+      const weekAgo = Date.now() - 7 * 864e5;
+      document.getElementById("stat-lost").textContent = cache.lost.length;
+      document.getElementById("stat-found").textContent = cache.found.length;
+      document.getElementById("stat-week").textContent =
+        [...cache.lost, ...cache.found].filter((i) => toMillis(i.createdAt) > weekAgo).length;
+      document.getElementById("count-lost").textContent = cache.lost.length;
+      document.getElementById("count-found").textContent = cache.found.length;
+      refresh();
+    }
+
+    function refresh() {
+      tabs.forEach((t) => t.setAttribute("aria-selected", String(t.dataset.type === type)));
+      if (!cache[type]) return;
+      const filters = currentFilters();
+      syncFiltersToUrl(type, filters);
+      results = applyFilters(cache[type], filters);
+      if (filters.sort === "oldest") results.reverse();
+      shown = PAGE_SIZE;
+      render(filters);
+    }
+
+    function render(filters) {
+      const active = filters.q || filters.category || filters.location || filters.from || filters.to;
+      if (results.length) {
+        grid.innerHTML = results.slice(0, shown).map(itemCard).join("");
+      } else if (active) {
+        grid.innerHTML = emptyState("🔍", `No ${type} items match`, "Try a different word, another category, or clear the filters.",
+          `<button class="btn btn-ghost" type="button" data-clear>Clear filters</button>`);
+      } else {
+        grid.innerHTML = emptyState(type === "lost" ? "🙌" : "📭", `No ${type} items right now`,
+          type === "lost" ? "Nobody has reported a lost item. Lucky campus!" : "Nothing has been handed in yet.",
+          `<a class="btn btn-primary" href="post.html">Report an item</a>`);
+      }
+      count.textContent = `${results.length} ${type} item${results.length === 1 ? "" : "s"}${active ? " match your search" : " waiting to be reunited"}`;
+      more.hidden = shown >= results.length;
+    }
+
+    function clearAll() {
+      for (const field of form.elements) if (field.name) field.value = "";
+      qInput.value = "";
+      category = "";
+      selectChip();
+      refresh();
+    }
+
+    tabs.forEach((tab) => tab.addEventListener("click", () => { type = tab.dataset.type; refresh(); }));
+    chips.addEventListener("click", (e) => {
+      const chip = e.target.closest(".chip");
+      if (!chip) return;
+      category = chip.dataset.cat;
+      selectChip();
+      refresh();
+    });
+    document.querySelectorAll("[data-quick]").forEach((b) => b.addEventListener("click", () => {
+      category = b.dataset.quick;
+      selectChip();
+      refresh();
+      document.getElementById("browse").scrollIntoView({ behavior: "smooth" });
+    }));
+    heroForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      refresh();
+      document.getElementById("browse").scrollIntoView({ behavior: "smooth" });
+    });
+    qInput.addEventListener("input", debounce(refresh, 250));
+    form.addEventListener("input", debounce(refresh, 150));
+    form.addEventListener("submit", (e) => e.preventDefault());
+    form.addEventListener("reset", (e) => { e.preventDefault(); clearAll(); });
+    grid.addEventListener("click", (e) => { if (e.target.closest("[data-clear]")) clearAll(); });
+    more.addEventListener("click", () => { shown += PAGE_SIZE; render(currentFilters()); });
+
+    loadAll();
+  </script>
+</body>
+</html>

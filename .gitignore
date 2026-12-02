@@ -1,0 +1,14 @@
+# Firebase emulator / CLI output
+*.log
+.firebase/
+
+# Dependencies (none yet, but keep them out if added)
+node_modules/
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+.vscode/
