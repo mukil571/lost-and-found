@@ -116,7 +116,7 @@
           return `
             <div class="msg-row ${mine ? "mine" : ""}">
               ${mine ? "" : avatar(m.senderName, "avatar-sm")}
-              <div class="msg"><span class="msg-text">${escapeHtml(m.text)}</span><time>${m.createdAt ? m.createdAt.toDate().toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : ""}</time></div>
+              <div class="msg"><span class="msg-text">${escapeHtml(m.text)}</span><time>${m.createdAt ? new Date(m.createdAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : ""}</time></div>
             </div>`;
         }).join("");
         log.scrollTop = log.scrollHeight;

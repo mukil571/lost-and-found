@@ -1,6 +1,9 @@
-# Firebase emulator / CLI output
+# Logs (including old Firebase emulator logs)
 *.log
 .firebase/
+# Supabase CLI local state, if you ever use it
+supabase/.temp/
+supabase/.branches/
 
 # Dependencies (none yet, but keep them out if added)
 node_modules/

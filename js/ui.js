@@ -1,5 +1,6 @@
 // Shared UI helpers: navbar, footer, icons, toasts, cards, badges, formatting.
 import { getSession, logOut, resendVerification } from "./auth.js";
+import { IS_CONFIGURED } from "./supabase-client.js";
 
 export const CATEGORIES = [
   "Electronics", "ID Card", "Wallet", "Keys", "Books & Notes", "Bags",
@@ -118,6 +119,8 @@ function renderNavbar({ user, profile }) {
         </div>
       </div>
     </nav>
+    ${!IS_CONFIGURED ? `
+      <div class="banner">${icon("alert", 16)} Supabase isn't connected yet — add your project URL and anon key to js/supabase-client.js (see README).</div>` : ""}
     ${user && !user.emailVerified ? `
       <div class="banner">${icon("mail", 16)} Please verify your email address — check your inbox.
         <button class="btn-link" id="resend-btn">Resend email</button></div>` : ""}`;
@@ -134,7 +137,7 @@ function renderNavbar({ user, profile }) {
   });
   el.querySelector("#resend-btn")?.addEventListener("click", async () => {
     try {
-      await resendVerification();
+      await resendVerification(user.email);
       toast("Verification email sent.", "success");
     } catch (err) {
       toast(err.message, "error");
@@ -180,17 +183,17 @@ export function escapeHtml(value = "") {
   ));
 }
 
-/** Accepts a Firestore Timestamp, a Date or a "YYYY-MM-DD" string. */
+/** Accepts an ISO timestamp, a Date or a "YYYY-MM-DD" date string. */
 export function formatDate(value) {
   if (!value) return "";
-  let d;
-  if (typeof value.toDate === "function") d = value.toDate();
-  else if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) d = new Date(`${value}T00:00:00`);
-  else d = new Date(value);
+  const d = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? new Date(`${value}T00:00:00`) // plain dates are local, not UTC
+    : new Date(value);
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
-export const toMillis = (ts) => (ts?.toMillis ? ts.toMillis() : 0);
+/** Milliseconds for an ISO timestamp string or Date (0 when missing/invalid). */
+export const toMillis = (ts) => (ts ? new Date(ts).getTime() || 0 : 0);
 export const newestFirst = (a, b) => toMillis(b.createdAt) - toMillis(a.createdAt);
 
 export function timeAgo(ts) {

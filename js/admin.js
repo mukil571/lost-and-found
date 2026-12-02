@@ -1,42 +1,45 @@
-// Admin-only data access. Firestore rules enforce that only admins can do these.
-import { db } from "./firebase-config.js";
-import {
-  collection, doc, getDocs, updateDoc, deleteDoc, query, where, orderBy, limit,
-  getCountFromServer, Timestamp,
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+// Admin-only data access. Row Level Security enforces that only admins can do these.
+import { supabase, must, fromRow } from "./supabase-client.js";
 
-const withId = (snap) => ({ id: snap.id, ...snap.data() });
-const count = async (q) => (await getCountFromServer(q)).data().count;
+/** Row count for a table, optionally filtered by `build(query)`. */
+async function counter(table, build = (q) => q) {
+  const { count, error } = await build(supabase.from(table).select("*", { count: "exact", head: true }));
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
 
 export async function getStats() {
-  const items = collection(db, "items");
   const monthStart = new Date();
   monthStart.setDate(1);
   monthStart.setHours(0, 0, 0, 0);
   const [lost, found, returned, reports] = await Promise.all([
-    count(query(items, where("status", "==", "open"), where("type", "==", "lost"))),
-    count(query(items, where("status", "==", "open"), where("type", "==", "found"))),
-    count(query(items, where("status", "==", "returned"), where("returnedAt", ">=", Timestamp.fromDate(monthStart)))),
-    count(collection(db, "reports")),
+    counter("items", (q) => q.eq("status", "open").eq("type", "lost")),
+    counter("items", (q) => q.eq("status", "open").eq("type", "found")),
+    counter("items", (q) => q.eq("status", "returned").gte("returned_at", monthStart.toISOString())),
+    counter("reports"),
   ]);
   return { lost, found, returned, reports };
 }
 
 export async function listAllItems() {
-  const snap = await getDocs(query(collection(db, "items"), orderBy("createdAt", "desc"), limit(500)));
-  return snap.docs.map(withId);
+  const rows = must(await supabase.from("items").select("*").order("created_at", { ascending: false }).limit(500));
+  return rows.map(fromRow);
 }
 
 export async function listReports() {
-  const snap = await getDocs(query(collection(db, "reports"), orderBy("createdAt", "desc")));
-  return snap.docs.map(withId);
+  const rows = must(await supabase.from("reports").select("*").order("created_at", { ascending: false }));
+  return rows.map(fromRow);
 }
 
-export const dismissReport = (id) => deleteDoc(doc(db, "reports", id));
+export async function dismissReport(id) {
+  must(await supabase.from("reports").delete().eq("id", id));
+}
 
 export async function listUsers() {
-  const snap = await getDocs(query(collection(db, "users"), orderBy("createdAt", "desc")));
-  return snap.docs.map(withId);
+  const rows = must(await supabase.from("profiles").select("*").order("created_at", { ascending: false }));
+  return rows.map(fromRow);
 }
 
-export const setUserRole = (uid, role) => updateDoc(doc(db, "users", uid), { role });
+export async function setUserRole(uid, role) {
+  must(await supabase.from("profiles").update({ role }).eq("id", uid).select("id").single());
+}

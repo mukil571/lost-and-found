@@ -1,14 +1,9 @@
 // Items: create, read, update, delete, photo upload, reports.
-import { db, storage } from "./firebase-config.js";
-import {
-  collection, addDoc, doc, getDoc, getDocs, updateDoc, deleteDoc,
-  query, where, orderBy, limit, serverTimestamp,
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { ref, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js";
-import { newestFirst } from "./ui.js";
+import { supabase, must, fromRow, toRow, PHOTO_BUCKET } from "./supabase-client.js";
 
-const itemsCol = collection(db, "items");
-const withId = (snap) => ({ id: snap.id, ...snap.data() });
+const ITEM_FIELDS = ["type", "title", "description", "category", "location", "date",
+  "verificationQuestion", "atOffice", "ownerName", "status", "photoURL", "photoPath"];
+const pick = (obj) => Object.fromEntries(Object.entries(obj).filter(([k]) => ITEM_FIELDS.includes(k)));
 
 /** Shrinks a photo to at most `maxWidth` px wide and re-encodes it as JPEG. */
 export async function compressImage(file, maxWidth = 1200, quality = 0.8) {
@@ -25,67 +20,63 @@ export async function compressImage(file, maxWidth = 1200, quality = 0.8) {
 
 async function uploadPhoto(uid, file) {
   const blob = await compressImage(file);
-  const photoPath = `items/${uid}/${Date.now()}.jpg`;
-  const photoRef = ref(storage, photoPath);
-  await uploadBytes(photoRef, blob, { contentType: "image/jpeg" });
-  return { photoURL: await getDownloadURL(photoRef), photoPath };
+  const photoPath = `${uid}/${Date.now()}.jpg`;
+  must(await supabase.storage.from(PHOTO_BUCKET).upload(photoPath, blob, { contentType: "image/jpeg" }));
+  const { data } = supabase.storage.from(PHOTO_BUCKET).getPublicUrl(photoPath);
+  return { photoURL: data.publicUrl, photoPath };
 }
+
+const removePhoto = (path) => (path ? supabase.storage.from(PHOTO_BUCKET).remove([path]).catch(() => {}) : null);
 
 export async function createItem(fields, file, uid) {
   const photo = file ? await uploadPhoto(uid, file) : { photoURL: "", photoPath: "" };
-  const docRef = await addDoc(itemsCol, {
-    ...fields,
-    ...photo,
-    ownerId: uid,
-    status: "open",
-    createdAt: serverTimestamp(),
-  });
-  return docRef.id;
+  try {
+    const row = must(await supabase.from("items")
+      .insert({ ...toRow(pick({ ...fields, ...photo })), owner_id: uid, status: "open" })
+      .select("id").single());
+    return row.id;
+  } catch (err) {
+    removePhoto(photo.photoPath); // don't leave an orphaned photo behind
+    throw err;
+  }
 }
 
 export async function updateItem(item, fields, file, uid) {
-  const patch = { ...fields, updatedAt: serverTimestamp() };
-  if (file) {
-    Object.assign(patch, await uploadPhoto(uid, file));
-  }
-  await updateDoc(doc(db, "items", item.id), patch);
-  if (file && item.photoPath) deleteObject(ref(storage, item.photoPath)).catch(() => {});
+  const patch = { ...pick(fields) };
+  if (file) Object.assign(patch, await uploadPhoto(uid, file));
+  must(await supabase.from("items").update(toRow(patch)).eq("id", item.id).select("id").single());
+  if (file) removePhoto(item.photoPath);
 }
 
+/** returned_at / updated_at are filled in by a database trigger. */
 export async function setItemStatus(id, status) {
-  const patch = { status, updatedAt: serverTimestamp() };
-  if (status === "returned") patch.returnedAt = serverTimestamp();
-  await updateDoc(doc(db, "items", id), patch);
+  must(await supabase.from("items").update({ status }).eq("id", id).select("id").single());
 }
 
 export async function getItem(id) {
-  const snap = await getDoc(doc(db, "items", id));
-  return snap.exists() ? withId(snap) : null;
+  if (!/^[0-9a-f-]{36}$/i.test(id || "")) return null;
+  return fromRow(must(await supabase.from("items").select("*").eq("id", id).maybeSingle()));
 }
 
 export async function deleteItem(item) {
-  await deleteDoc(doc(db, "items", item.id));
-  if (item.photoPath) await deleteObject(ref(storage, item.photoPath)).catch(() => {});
+  must(await supabase.from("items").delete().eq("id", item.id));
+  await removePhoto(item.photoPath);
 }
 
 /** Open items of one type, newest first. Filtering and search happen in search.js. */
 export async function listOpenItems(type) {
-  const q = query(itemsCol, where("status", "==", "open"), where("type", "==", type),
-    orderBy("createdAt", "desc"), limit(300));
-  return (await getDocs(q)).docs.map(withId);
+  const rows = must(await supabase.from("items").select("*")
+    .eq("status", "open").eq("type", type)
+    .order("created_at", { ascending: false }).limit(300));
+  return rows.map(fromRow);
 }
 
 export async function listMyItems(uid) {
-  const snap = await getDocs(query(itemsCol, where("ownerId", "==", uid)));
-  return snap.docs.map(withId).sort(newestFirst);
+  const rows = must(await supabase.from("items").select("*")
+    .eq("owner_id", uid).order("created_at", { ascending: false }));
+  return rows.map(fromRow);
 }
 
-export function reportItem(item, uid, reason) {
-  return addDoc(collection(db, "reports"), {
-    itemId: item.id,
-    itemTitle: item.title,
-    reporterId: uid,
-    reason,
-    createdAt: serverTimestamp(),
-  });
+export async function reportItem(item, uid, reason) {
+  must(await supabase.from("reports").insert({ item_id: item.id, item_title: item.title, reporter_id: uid, reason }));
 }

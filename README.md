@@ -1,10 +1,10 @@
 # Campus Lost & Found
 
-A lost-and-found website for a college, built with plain HTML, CSS and JavaScript, using Firebase for login, the database, photo storage and hosting.
+A lost-and-found website for a college, built with plain HTML, CSS and JavaScript. [Supabase](https://supabase.com) handles login, the database, photo storage and real-time chat, and the site itself is hosted for free on GitHub Pages.
 
 ## Features
 - **Report items:** post lost or found items with a photo, category, campus location and date.
-- **Browse and search:** separate Lost and Found tabs, keyword search, and filters for category, location and date. Searches are saved in the URL, so they can be shared.
+- **Browse and search:** separate Lost and Found tabs, keyword search, category chips, and filters for location and date. Searches are saved in the URL, so they can be shared.
 - **Claims:** to claim a found item, a user answers the finder's verification question. Users can also say "I found this" on a lost item. The person who posted the item accepts or rejects each claim.
 - **Chat:** once a claim is accepted, the two people get a real-time chat to arrange the hand-over. The poster can then mark the item as returned.
 - **My items:** shows your own posts, claims on your posts, and claims you've sent.
@@ -21,37 +21,47 @@ A lost-and-found website for a college, built with plain HTML, CSS and JavaScrip
 | `messages.html` | Chats for accepted claims |
 | `admin.html` | Admin dashboard (admins only) |
 
-## Try it locally (no Firebase account needed)
-You need Node.js and Java 11 or newer.
+## Setup (about 5 minutes, free, no card)
 
+### 1. Create the Supabase project
+1. Sign up at https://supabase.com and create a **New project**. Pick a region near your college and save the database password somewhere safe.
+2. Open **SQL Editor → New query**, paste the whole of [`supabase/schema.sql`](supabase/schema.sql) and click **Run**. This creates the tables, security policies, the photo bucket and live chat.
+3. Open **Project Settings → API** and copy the **Project URL** and the **anon / publishable key** into [`js/supabase-client.js`](js/supabase-client.js).
+   The anon key is designed to be public, because Row Level Security protects the data. **Never** put the `service_role` or secret key in this project.
+
+### 2. Run it locally
 ```bash
-npx firebase-tools emulators:start
+npx http-server . -p 5000 -c-1
 ```
+Open http://127.0.0.1:5000. The site must be served over http(s); opening the files directly won't work.
 
-Then open http://127.0.0.1:5000. While `js/firebase-config.js` still contains the placeholder `YOUR_API_KEY`, the site uses the local emulators, so any data you create stays on your machine.
+### 3. Point Supabase's emails at your site
+Go to **Authentication → URL Configuration** in Supabase:
+- **Site URL:** your live address, for example `https://<your-username>.github.io/lost-and-found/`
+- **Redirect URLs:** add `http://127.0.0.1:5000/**` and `https://<your-username>.github.io/lost-and-found/**`
 
-- To view the database, users and stored files, open the Emulator UI at http://127.0.0.1:4000.
-- **To make yourself an admin**, sign up on the site. Then, in the Emulator UI, go to Firestore → `users` → your user, change `role` to `admin`, and reload the site.
-- Verification and password-reset emails aren't sent while using the emulators. The links appear in the emulator's terminal output instead.
+These make the confirmation and password-reset links come back to your site.
 
-## Go live with a real Firebase project
-1. Create a project at https://console.firebase.google.com.
-2. Turn on **Authentication** with the Email/Password sign-in method, plus **Firestore Database** and **Storage**. Storage may require the pay-as-you-go Blaze plan, which includes a free tier.
-3. Go to Project settings → Your apps → add a **Web app**, and copy its config into `js/firebase-config.js`.
-4. Replace `demo-lost-and-found` with your project ID in `.firebaserc`.
-5. Deploy the site:
-   ```bash
-   npx firebase-tools login
-   npx firebase-tools deploy
-   ```
-   This uploads the site, the security rules and the database indexes.
-6. Sign up on the live site, then set your `role` to `admin` in the Firestore console.
+> While testing you can turn off **Authentication → Providers → Email → Confirm email** to skip the confirmation step. Turn it back on before real students use the site.
+
+### 4. Make yourself an admin
+Sign up on the site. Then, in Supabase, open **Table Editor → profiles**, change your `role` from `student` to `admin`, and reload the site.
+
+### 5. Go live with GitHub Pages
+On GitHub, open the repository's **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, then set the branch to **main** and the folder to **/ (root)**. After a minute the site is live at `https://<your-username>.github.io/lost-and-found/`, and every push to `main` updates it.
+
+## How the data is protected
+All access rules live in [`supabase/schema.sql`](supabase/schema.sql) as Postgres Row Level Security policies and triggers:
+- Anyone can browse open items. Posts removed by an admin are visible only to their owner and to admins.
+- Only the owner or an admin can edit or delete an item. Owners can't un-remove a post or mark it as an office item.
+- A claim is visible only to the claimant, the poster and admins. Only the poster decides on it, and each person can claim an item once.
+- Chat messages are visible only to the two people on an accepted claim.
+- Users can't make themselves admins. New accounts are always `student`.
+- Photos go in the public `item-photos` bucket. Each user can only upload to, and delete from, their own folder. Photos are limited to 2 MB and image types only, and the site shrinks them before upload.
 
 ## Data model
-- `users/{uid}` stores `name, email, role ('student' | 'admin'), createdAt`.
-- `items/{id}` stores `type, title, description, category, location, date, photoURL, photoPath, verificationQuestion, atOffice, status ('open' | 'claimed' | 'returned' | 'removed'), ownerId, ownerName, createdAt`.
-- `claims/{id}` stores `itemId, itemTitle, itemType, question, answer, claimantId, claimantName, posterId, posterName, status ('pending' | 'accepted' | 'rejected'), createdAt`.
-- `claims/{id}/messages/{id}` stores `senderId, senderName, text, createdAt`.
-- `reports/{id}` stores `itemId, itemTitle, reporterId, reason, createdAt`.
-
-Access is enforced by `firestore.rules` and `storage.rules`, not just by the page code.
+- `profiles`: `id, name, email, role ('student' | 'admin'), created_at`. Created automatically on sign-up.
+- `items`: `type, title, description, category, location, date, verification_question, photo_url, photo_path, at_office, status ('open' | 'claimed' | 'returned' | 'removed'), owner_id, owner_name, created_at, updated_at, returned_at`
+- `claims`: `item_id, item_title, item_type, question, answer, claimant_id, claimant_name, poster_id, poster_name, status ('pending' | 'accepted' | 'rejected'), created_at, updated_at`
+- `messages`: `claim_id, sender_id, sender_name, text, created_at`. Delivered live through Supabase Realtime.
+- `reports`: `item_id, item_title, reporter_id, reason, created_at`
