@@ -11,20 +11,18 @@
   <header id="navbar"></header>
   <main class="container" id="root">
     <div class="detail" aria-hidden="true">
-      <div class="detail-media sk"></div>
-      <div class="detail-side">
-        <div class="post-head"><span class="avatar sk"></span><div class="grow"><div class="sk" style="width:40%;height:12px"></div></div></div>
-        <div class="detail-body">
-          <div class="sk" style="width:80%;height:18px"></div>
-          <div class="sk" style="width:100%;height:90px"></div>
-        </div>
+      <div>
+        <div class="sk" style="width:30%;height:12px"></div>
+        <div class="sk" style="width:70%;height:28px;margin:.8rem 0 1.4rem"></div>
+        <div class="detail-media sk"></div>
       </div>
+      <div class="sk" style="height:220px;border-radius:10px"></div>
     </div>
   </main>
 
   <script type="module">
     import {
-      initPage, escapeHtml, formatDate, badges, claimBadge, photoHtml, toast, icon, avatar, avatarRing,
+      initPage, escapeHtml, formatDate, badges, claimBadge, photoHtml, toast, icon, avatar,
       categoryEmoji, statusTimeline, timeAgo, emptyState,
     } from "./js/ui.js";
     import { getItem, setItemStatus, deleteItem, reportItem } from "./js/items.js";
@@ -47,44 +45,36 @@
       document.title = `${item.title} · Campus Lost & Found`;
       const lost = item.type === "lost";
       root.innerHTML = `
-        <article class="detail">
-          <div class="detail-media">
-            ${photoHtml(item)}
-            <span class="type-pill ${item.type}">${lost ? "Lost" : "Found"}</span>
-            ${item.atOffice ? `<span class="office-pill">${icon("shield", 13)} At security office</span>` : ""}
-          </div>
-          <div class="detail-side">
-            <header class="post-head">
-              ${avatarRing(item.ownerName)}
-              <div class="grow">
-                <div class="post-user"><strong class="trunc">${escapeHtml(item.ownerName)}</strong></div>
-                <div class="post-loc trunc">${escapeHtml(item.location)}</div>
-              </div>
-              <a class="icon-btn" href="index.html?type=${item.type}" aria-label="Back to ${lost ? "lost" : "found"} items" title="Close">${icon("x", 22)}</a>
-            </header>
-            <div class="detail-body">
-              <div class="caption-row">
-                ${avatar(item.ownerName)}
-                <div class="grow">
-                  <span class="cap-user">${escapeHtml(item.ownerName)}</span>
-                  <h1 class="detail-title">${escapeHtml(item.title)}</h1>
-                  ${item.description ? `<p class="description">${escapeHtml(item.description)}</p>` : ""}
-                  <p class="detail-sub">${categoryEmoji(item.category)} ${escapeHtml(item.category)} · ${timeAgo(item.createdAt)}</p>
-                  <div>${badges(item)}</div>
-                </div>
-              </div>
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="index.html">Browse</a>${icon("chevronRight", 14)}
+          <a href="index.html?type=${item.type}">${lost ? "Lost" : "Found"} items</a>${icon("chevronRight", 14)}
+          <span class="trunc">${escapeHtml(item.title)}</span>
+        </nav>
+        <div class="detail">
+          <article class="detail-main">
+            <div>${badges(item)}</div>
+            <h1 class="detail-title">${escapeHtml(item.title)}</h1>
+            <p class="detail-sub">Posted ${timeAgo(item.createdAt)} by ${escapeHtml(item.ownerName)}</p>
 
-              ${item.status !== "removed" ? statusTimeline(item) : ""}
+            <div class="detail-media">${photoHtml(item)}</div>
 
-              <div class="fact-grid">
-                <div class="fact"><span class="ic">${icon("pin")}</span><div><small>${lost ? "Last seen at" : "Found at"}</small><strong>${escapeHtml(item.location)}</strong></div></div>
-                <div class="fact"><span class="ic">${icon("calendar")}</span><div><small>${lost ? "Date lost" : "Date found"}</small><strong>${formatDate(item.date)}</strong></div></div>
-              </div>
-              ${item.atOffice ? `<p class="notice">${icon("shield")} <span>This item is kept at the Security Office.</span></p>` : ""}
-            </div>
-            <div id="actions" class="detail-actions"></div>
-          </div>
-        </article>`;
+            <dl class="props">
+              <div><dt>${icon("tag", 15)}Type</dt><dd><span class="badge badge-${item.type}">${lost ? "Lost" : "Found"}</span></dd></div>
+              <div><dt>${icon("box", 15)}Category</dt><dd>${categoryEmoji(item.category)} ${escapeHtml(item.category)}</dd></div>
+              <div><dt>${icon("pin", 15)}${lost ? "Last seen at" : "Found at"}</dt><dd>${escapeHtml(item.location)}</dd></div>
+              <div><dt>${icon("calendar", 15)}${lost ? "Date lost" : "Date found"}</dt><dd>${formatDate(item.date)}</dd></div>
+              <div><dt>${icon("user", 15)}Posted by</dt><dd class="cell-user">${avatar(item.ownerName, "avatar-xs")}${escapeHtml(item.ownerName)}</dd></div>
+              ${item.atOffice ? `<div><dt>${icon("shield", 15)}Kept at</dt><dd>Security Office</dd></div>` : ""}
+            </dl>
+
+            ${item.description ? `<h2 class="section-label">Description</h2><p class="description">${escapeHtml(item.description)}</p>` : ""}
+          </article>
+
+          <aside class="detail-side">
+            <div id="actions"></div>
+            ${item.status !== "removed" ? `<div class="panel"><h2>Status</h2>${statusTimeline(item)}</div>` : ""}
+          </aside>
+        </div>`;
       renderActions();
     }
 

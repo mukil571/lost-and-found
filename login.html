@@ -12,22 +12,10 @@
 <body>
   <header id="navbar"></header>
   <main class="auth">
-    <section class="auth-side" aria-hidden="true">
-      <div class="phone">
-        <div class="phone-screen">
-          <div class="phone-top"><span class="wordmark">Campus Lost &amp; Found</span></div>
-          <div class="phone-stories"><span><i>🪪</i></span><span><i>🔑</i></span><span><i>💻</i></span><span><i>🎒</i></span><span><i>🥤</i></span></div>
-          <div class="phone-post">
-            <header><b></b>priya.s<em style="background:#dcf5ea;color:#00a36c">FOUND</em></header>
-            <div class="pic" style="background:linear-gradient(135deg,#dcf5ea,#fafafa)">🎒</div>
-            <p><strong>priya.s</strong> Black backpack · Library 2nd floor</p>
-          </div>
-          <div class="phone-post">
-            <header><b></b>arjun.k<em style="background:#fde8ea;color:#ed4956">LOST</em></header>
-            <div class="pic" style="background:linear-gradient(135deg,#fde8ea,#fafafa)">🔑</div>
-          </div>
-        </div>
-      </div>
+    <section class="auth-side">
+      <a class="brand" href="index.html"><span class="logo" id="auth-logo"></span><span>Lost &amp; Found<small>Campus</small></span></a>
+      <h1>Every lost thing deserves a way home.</h1>
+      <p>Join your campus community to report lost items, claim found ones, and chat safely to arrange the hand-over.</p>
       <ul class="perks">
         <li><span class="ic" id="perk1"></span>Post a lost or found item in under a minute</li>
         <li><span class="ic" id="perk2"></span>Verification questions stop the wrong person claiming</li>
@@ -37,7 +25,6 @@
 
     <section class="auth-main">
       <div class="auth-box">
-        <a class="wordmark" href="index.html" style="color:inherit;text-decoration:none">Campus Lost &amp; Found</a>
         <h2 id="auth-title">Welcome back</h2>
         <p id="auth-sub">Log in to post items and claim what's yours.</p>
 
@@ -87,7 +74,6 @@
           <button class="btn btn-primary btn-lg btn-block" type="submit">Save new password</button>
         </form>
       </div>
-      <div class="auth-alt">Just looking? <a href="index.html">Browse items</a></div>
     </section>
   </main>
 
@@ -110,6 +96,7 @@
     for (const [cls, name] of [["i-mail", "mail"], ["i-lock", "lock"], ["i-user", "user"]]) {
       document.querySelectorAll(`.${cls}`).forEach((el) => (el.outerHTML = icon(name, 17)));
     }
+    document.getElementById("auth-logo").innerHTML = icon("search", 14);
     document.getElementById("perk1").innerHTML = icon("camera");
     document.getElementById("perk2").innerHTML = icon("shield");
     document.getElementById("perk3").innerHTML = icon("chat");
