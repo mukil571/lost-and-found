@@ -52,6 +52,10 @@ const ICONS = {
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   rotate: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  plusSquare: '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/>',
+  grid: '<rect x="3" y="3" width="18" height="18" rx="1"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>',
+  bookmark: '<path d="M19 21 12 16 5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1z"/>',
 };
 
 export function icon(name, size = 18) {
@@ -66,6 +70,9 @@ export function avatar(name = "?", size = "") {
   for (const ch of clean) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
   return `<span class="avatar ${size}" style="background:hsl(${hue} 58% 40%)" aria-hidden="true">${escapeHtml(initials)}</span>`;
 }
+
+/** Avatar inside a gradient "story" ring. */
+export const avatarRing = (name, size = "") => `<span class="ring">${avatar(name, size)}</span>`;
 
 // ---------- Page shell ----------
 
@@ -93,31 +100,26 @@ function renderNavbar({ user, profile }) {
   const el = document.getElementById("navbar");
   if (!el) return;
   const page = location.pathname.split("/").pop() || "index.html";
-  const links = [["index.html", "Browse", "search"]];
-  if (user) links.push(["my-items.html", "My items", "box"], ["messages.html", "Messages", "chat"]);
-  if (profile?.role === "admin") links.push(["admin.html", "Admin", "shield"]);
   const name = profile?.name || user?.email || "";
+  const links = [["index.html", "Home", icon("home", 24)], ["index.html#q", "Search", icon("search", 24)]];
+  if (user) links.push(["messages.html", "Messages", icon("chat", 24)]);
+  links.push(["post.html", "Create", icon("plusSquare", 24)]);
+  if (profile?.role === "admin") links.push(["admin.html", "Admin", icon("shield", 24)]);
+  if (user) links.push(["my-items.html", "Profile", avatar(name)]);
 
   el.innerHTML = `
-    <nav class="nav" aria-label="Main">
-      <a class="brand" href="index.html">
-        <span class="logo">${icon("search", 18)}</span>
-        <span>Campus Lost &amp; Found<small>Reuniting people with their stuff</small></span>
+    <nav class="side-nav" aria-label="Main">
+      <a class="brand" href="index.html" aria-label="Campus Lost &amp; Found home">
+        <span class="wordmark">Campus Lost &amp; Found</span>
+        <span class="brand-icon">${icon("search", 18)}</span>
       </a>
-      <button class="nav-toggle icon-btn" aria-expanded="false" aria-controls="nav-menu" aria-label="Open menu">${icon("menu")}</button>
-      <div class="nav-menu" id="nav-menu">
-        <ul class="nav-links">
-          ${links.map(([href, text, ic]) => `
-            <li><a href="${href}" ${page === href ? 'aria-current="page"' : ""}>${icon(ic, 17)}<span>${text}</span></a></li>`).join("")}
-        </ul>
-        <div class="nav-actions">
-          <a class="btn btn-primary btn-sm" href="post.html">${icon("plus", 16)} Report item</a>
-          ${user
-            ? `<span class="user-chip" title="${escapeHtml(user.email)}">${avatar(name, "avatar-sm")}<span class="user-name trunc">${escapeHtml(name.split(" ")[0])}</span></span>
-               <button class="icon-btn" id="logout-btn" aria-label="Log out" title="Log out">${icon("logout")}</button>`
-            : `<a class="btn btn-ghost btn-sm" href="login.html">Log in</a>`}
-        </div>
-      </div>
+      <ul class="nav-links">
+        ${links.map(([href, text, ic]) => `
+          <li><a href="${href}" ${page === href ? 'aria-current="page"' : ""} title="${text}">${ic}<span class="nav-label">${text}</span></a></li>`).join("")}
+      </ul>
+      ${user
+        ? `<button class="nav-item" id="logout-btn" aria-label="Log out" title="Log out (${escapeHtml(user.email)})">${icon("logout", 24)}<span class="nav-label">Log out</span></button>`
+        : `<a class="nav-item" href="login.html" title="Log in">${icon("user", 24)}<span class="nav-label">Log in</span></a>`}
     </nav>
     ${!IS_CONFIGURED ? `
       <div class="banner">${icon("alert", 16)} Supabase isn't connected yet — add your project URL and anon key to js/supabase-client.js (see README).</div>` : ""}
@@ -125,12 +127,16 @@ function renderNavbar({ user, profile }) {
       <div class="banner">${icon("mail", 16)} Please verify your email address — check your inbox.
         <button class="btn-link" id="resend-btn">Resend email</button></div>` : ""}`;
 
-  const nav = el.querySelector(".nav");
-  const toggle = el.querySelector(".nav-toggle");
-  toggle.addEventListener("click", () => {
-    const open = nav.classList.toggle("open");
-    toggle.setAttribute("aria-expanded", String(open));
+  // "Search" jumps to the search box on the home page.
+  el.querySelector('a[href="index.html#q"]').addEventListener("click", (e) => {
+    const q = document.getElementById("q");
+    if (!q) return;
+    e.preventDefault();
+    q.focus();
+    q.scrollIntoView({ behavior: "smooth", block: "center" });
   });
+  if (location.hash === "#q") setTimeout(() => document.getElementById("q")?.focus(), 50);
+
   el.querySelector("#logout-btn")?.addEventListener("click", async () => {
     await logOut();
     location.href = "index.html";
@@ -149,13 +155,10 @@ function renderFooter() {
   if (document.querySelector(".site-footer")) return;
   document.body.insertAdjacentHTML("beforeend", `
     <footer class="site-footer">
-      <div class="footer-inner">
-        <a class="brand" href="index.html"><span class="logo">${icon("search", 16)}</span><span>Campus Lost &amp; Found</span></a>
-        <p>Can't meet the owner? Hand found items to the Security Office — admins log them here so owners can find them.</p>
-        <nav aria-label="Footer">
-          <a href="index.html">Browse</a><a href="post.html">Report item</a><a href="my-items.html">My items</a>
-        </nav>
-      </div>
+      <nav aria-label="Footer">
+        <a href="index.html">Browse</a><a href="post.html">Report item</a><a href="my-items.html">My items</a><a href="messages.html">Messages</a>
+      </nav>
+      <p>© ${new Date().getFullYear()} Campus Lost &amp; Found · Can't meet the owner? Hand found items to the Security Office.</p>
     </footer>`);
 }
 
@@ -257,39 +260,42 @@ export function photoHtml(item) {
 }
 
 export function itemCard(item) {
+  const href = `item.html?id=${encodeURIComponent(item.id)}`;
+  const lost = item.type === "lost";
   return `
-    <a class="card" href="item.html?id=${encodeURIComponent(item.id)}">
-      <div class="card-media">
-        ${photoHtml(item)}
-        <span class="type-pill ${item.type}">${item.type === "lost" ? "Lost" : "Found"}</span>
-        ${item.atOffice ? `<span class="office-pill">${icon("shield", 13)} At security office</span>` : ""}
-      </div>
-      <div class="card-body">
-        <span class="card-cat">${categoryEmoji(item.category)} ${escapeHtml(item.category)}</span>
-        <h3>${escapeHtml(item.title)}</h3>
-        <div class="card-meta">
-          <span>${icon("pin", 14)}${escapeHtml(item.location)}</span>
-          <span>${icon("calendar", 14)}${formatDate(item.date)}</span>
+    <article class="post">
+      <header class="post-head">
+        ${avatarRing(item.ownerName)}
+        <div class="grow">
+          <div class="post-user"><strong class="trunc">${escapeHtml(item.ownerName)}</strong><span class="sep">•</span><time>${timeAgo(item.createdAt)}</time></div>
+          <div class="post-loc trunc">${escapeHtml(item.location)}</div>
         </div>
+        <span class="type-tag ${item.type}">${lost ? "Lost" : "Found"}</span>
+      </header>
+      <a class="post-media" href="${href}" aria-label="Open ${escapeHtml(item.title)}">
+        ${photoHtml(item)}
+        ${item.atOffice ? `<span class="office-pill">${icon("shield", 13)} At security office</span>` : ""}
+      </a>
+      <div class="post-actions">
+        <a href="${href}" title="${lost ? "I've seen this" : "Claim this item"}" aria-label="${lost ? "I've seen this" : "Claim this item"}">${icon("chat", 24)}</a>
+        <a href="${href}" title="View details" aria-label="View details">${icon("send", 24)}</a>
+        <span class="post-cat">${categoryEmoji(item.category)} ${escapeHtml(item.category)}</span>
       </div>
-      <div class="card-foot">
-        ${avatar(item.ownerName, "avatar-xs")}
-        <span class="trunc">${escapeHtml(item.ownerName)}</span>
-        <span class="when">${timeAgo(item.createdAt)}</span>
+      <div class="post-body">
+        <p class="caption"><strong>${escapeHtml(item.ownerName)}</strong>${escapeHtml(item.title)}</p>
+        ${item.description ? `<p class="caption-desc">${escapeHtml(item.description)}</p>` : ""}
+        <p class="post-date">${lost ? "Lost" : "Found"} on ${formatDate(item.date)}</p>
+        <a class="post-more" href="${href}">${lost ? "Seen it? Tell the owner" : "Is this yours? Claim it"}</a>
       </div>
-    </a>`;
+    </article>`;
 }
 
-export function skeletonCards(n = 8) {
+export function skeletonCards(n = 3) {
   return Array.from({ length: n }, () => `
-    <div class="card skeleton" aria-hidden="true">
-      <div class="card-media sk"></div>
-      <div class="card-body">
-        <div class="sk" style="width:38%;height:11px"></div>
-        <div class="sk" style="width:85%;height:17px;margin:.7rem 0"></div>
-        <div class="sk" style="width:60%;height:11px"></div>
-      </div>
-      <div class="card-foot"><div class="sk" style="width:45%;height:11px"></div></div>
+    <div class="post skeleton" aria-hidden="true">
+      <div class="post-head"><span class="avatar sk"></span><div class="grow"><div class="sk" style="width:40%;height:12px"></div><div class="sk" style="width:25%;height:10px;margin-top:6px"></div></div></div>
+      <div class="post-media sk" style="border:none"></div>
+      <div class="post-body" style="margin-top:12px"><div class="sk" style="width:70%;height:12px"></div><div class="sk" style="width:45%;height:10px;margin-top:6px"></div></div>
     </div>`).join("");
 }
 

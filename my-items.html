@@ -10,19 +10,27 @@
 <body>
   <header id="navbar"></header>
   <main class="container narrow">
-    <div class="page-head">
-      <div>
-        <h1>My items</h1>
-        <p>Your posts, and the claims people have sent about them.</p>
+    <header class="profile-head">
+      <span class="ring" id="profile-avatar"></span>
+      <div class="profile-info">
+        <div class="profile-row">
+          <h1 id="profile-name">My items</h1>
+          <a class="btn btn-ghost" href="post.html" id="new-btn">Report item</a>
+        </div>
+        <ul class="profile-stats">
+          <li><strong id="n-posts">–</strong> posts</li>
+          <li><strong id="n-received">–</strong> claims received</li>
+          <li><strong id="n-sent">–</strong> claims sent</li>
+        </ul>
+        <p class="profile-bio"><strong id="profile-email"></strong>Your posts, and the claims people have sent about them.</p>
       </div>
-      <a class="btn btn-primary" href="post.html" id="new-btn">Report item</a>
-    </div>
+    </header>
     <div class="tabs" role="tablist">
-      <button role="tab" data-tab="posts" aria-selected="true">My posts</button>
-      <button role="tab" data-tab="received" aria-selected="false">Claims on my posts <span class="count" id="pending-count" hidden></span></button>
-      <button role="tab" data-tab="sent" aria-selected="false">Claims I sent</button>
+      <button role="tab" data-tab="posts" data-icon="grid" aria-selected="true"><span class="tab-text">Posts</span></button>
+      <button role="tab" data-tab="received" data-icon="inbox" aria-selected="false"><span class="tab-text">Claims received</span> <span class="count" id="pending-count" hidden></span></button>
+      <button role="tab" data-tab="sent" data-icon="send" aria-selected="false"><span class="tab-text">Claims sent</span></button>
     </div>
-    <div id="panel" class="list"></div>
+    <div id="panel" class="profile-grid"></div>
   </main>
 
   <script type="module">
@@ -32,8 +40,20 @@
     import { listMyItems, setItemStatus, deleteItem } from "./js/items.js";
     import { listClaimsReceived, listClaimsSent, respondToClaim, withdrawClaim } from "./js/claims.js";
 
-    const { user } = await initPage({ require: "user" });
+    const { user, profile } = await initPage({ require: "user" });
     document.getElementById("new-btn").insertAdjacentHTML("afterbegin", icon("plus", 16));
+    const myName = profile?.name || user.email;
+    document.getElementById("profile-avatar").innerHTML = avatar(myName, "avatar-xl");
+    document.getElementById("profile-name").textContent = myName;
+    document.getElementById("profile-email").textContent = user.email;
+    document.querySelectorAll("[data-icon]").forEach((t) => t.insertAdjacentHTML("afterbegin", icon(t.dataset.icon, 13)));
+    const setCount = (id, list) => (document.getElementById(id).textContent = list.length);
+    function refreshCounts() {
+      listMyItems(user.uid).then((l) => setCount("n-posts", l)).catch(() => {});
+      listClaimsReceived(user.uid).then((l) => setCount("n-received", l)).catch(() => {});
+      listClaimsSent(user.uid).then((l) => setCount("n-sent", l)).catch(() => {});
+    }
+    refreshCounts();
     const panel = document.getElementById("panel");
     const tabs = document.querySelectorAll('[role="tab"]');
     let current = new URLSearchParams(location.search).get("tab") || "posts";
@@ -41,6 +61,9 @@
 
     const btn = (action, label, cls = "btn-ghost", ic = "") =>
       `<button class="btn ${cls} btn-sm" data-action="${action}">${ic ? icon(ic, 15) : ""}${label}</button>`;
+    const tileBtn = (action, label, ic, cls = "") =>
+      `<button class="tile-btn ${cls}" data-action="${action}" title="${label}" aria-label="${label}">${icon(ic, 17)}</button>`;
+    const loadingTiles = () => Array.from({ length: 6 }, () => `<div class="tile" aria-hidden="true"><div class="tile-media sk"></div></div>`).join("");
     const loadingRows = () => Array.from({ length: 3 }, () => `
       <div class="list-item" aria-hidden="true"><div class="thumb sk"></div>
         <div class="grow"><div class="sk" style="width:25%;height:12px"></div><div class="sk" style="width:60%;height:16px;margin:.6rem 0"></div><div class="sk" style="width:40%;height:12px"></div></div></div>`).join("");
@@ -52,20 +75,19 @@
           `<a class="btn btn-primary" href="post.html">Report an item</a>`),
         row: (it) => {
           const actions = [];
-          if (it.status === "open" || it.status === "claimed") actions.push(btn("returned", "Mark returned", "btn-primary", "check"));
-          if (it.status !== "removed") actions.push(`<a class="btn btn-ghost btn-sm" href="post.html?edit=${it.id}">${icon("edit", 15)}Edit</a>`);
-          if (it.status === "claimed" || it.status === "returned") actions.push(btn("reopen", "Reopen", "btn-ghost", "rotate"));
-          actions.push(btn("delete", "Delete", "btn-danger", "trash"));
+          if (it.status === "open" || it.status === "claimed") actions.push(btn("returned", '<span class="btn-text">Mark returned</span>', "btn-primary", "check"));
+          if (it.status !== "removed") actions.push(`<a class="tile-btn" href="post.html?edit=${it.id}" title="Edit" aria-label="Edit">${icon("edit", 17)}</a>`);
+          if (it.status === "claimed" || it.status === "returned") actions.push(tileBtn("reopen", "Reopen", "rotate"));
+          actions.push(tileBtn("delete", "Delete", "trash", "danger"));
           return `
-            <div class="list-item" data-id="${it.id}">
-              <a class="thumb" href="item.html?id=${it.id}" tabindex="-1">${photoHtml(it)}</a>
-              <div class="grow">
-                <div>${badges(it)}</div>
-                <h3><a href="item.html?id=${it.id}">${escapeHtml(it.title)}</a></h3>
-                <p class="meta"><span>${icon("pin", 14)}${escapeHtml(it.location)}</span><span>${icon("calendar", 14)}${formatDate(it.date)}</span><span>${icon("clock", 14)}Posted ${timeAgo(it.createdAt)}</span></p>
-                ${it.status === "removed" ? `<p class="notice" style="margin-top:.6rem">${icon("alert")} An admin removed this post.</p>` : ""}
-                <div class="actions">${actions.join("")}</div>
-              </div>
+            <div class="tile" data-id="${it.id}">
+              <a class="tile-media" href="item.html?id=${it.id}">
+                ${photoHtml(it)}
+                <span class="tile-status">${badges(it)}</span>
+                <span class="tile-overlay"><strong>${escapeHtml(it.title)}</strong><span>${escapeHtml(it.location)} · ${timeAgo(it.createdAt)}</span></span>
+              </a>
+              ${it.status === "removed" ? `<p class="notice">${icon("alert", 14)} Removed by an admin.</p>` : ""}
+              <div class="tile-actions">${actions.join("")}</div>
             </div>`;
         },
       },
@@ -123,7 +145,8 @@
       current = tab;
       tabs.forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === tab)));
       history.replaceState(null, "", `?tab=${tab}`);
-      panel.innerHTML = loadingRows();
+      panel.className = tab === "posts" ? "profile-grid" : "list";
+      panel.innerHTML = tab === "posts" ? loadingTiles() : loadingRows();
       try {
         data = await views[tab].load();
         panel.innerHTML = data.length ? data.map(views[tab].row).join("") : views[tab].empty();
@@ -155,6 +178,7 @@
         } else if (action === "reject") await respondToClaim(record, "rejected");
         else if (action === "withdraw") await withdrawClaim(id);
         show(current);
+        refreshCounts();
       } catch (err) {
         toast(err.message, "error");
         button.disabled = false;

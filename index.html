@@ -9,87 +9,76 @@
 </head>
 <body>
   <header id="navbar"></header>
-  <main class="container">
-    <section class="hero">
-      <div class="hero-grid">
-        <div>
-          <span class="eyebrow">✨ Your campus lost &amp; found, online</span>
-          <h1>Lost it? Found it?<br>Let's get it back.</h1>
-          <p class="lead">Search everything students and staff have reported around campus, or post an item in under a minute.</p>
-          <form class="hero-search" id="hero-search" role="search">
-            <span id="search-icon"></span>
-            <label class="sr-only" for="q">Search items</label>
-            <input id="q" name="q" type="search" placeholder="Try “black wallet”, “calculator”, “hostel keys”…" autocomplete="off">
-            <button class="btn" type="submit">Search</button>
-          </form>
-          <div class="hero-links">
-            <span>Popular:</span>
-            <button type="button" data-quick="ID Card">🪪 ID cards</button>
-            <button type="button" data-quick="Keys">🔑 Keys</button>
-            <button type="button" data-quick="Electronics">💻 Electronics</button>
-            <button type="button" data-quick="Water Bottle">🥤 Bottles</button>
-          </div>
-        </div>
-        <div class="hero-art" aria-hidden="true">
-          <div class="float-card fc-1"><span class="emoji">🎒</span><div><strong>Black backpack</strong><span>Library · 2nd floor</span></div><span class="pill" style="background:#d8f6e9;color:#047857">FOUND</span></div>
-          <div class="float-card fc-2"><span class="emoji">🔑</span><div><strong>Hostel keys + keychain</strong><span>Canteen · yesterday</span></div><span class="pill" style="background:#ffe4ea;color:#be123c">LOST</span></div>
-          <div class="float-card fc-3"><span class="emoji">🎉</span><div><strong>Returned to owner</strong><span>AirPods case · Labs</span></div></div>
-        </div>
-      </div>
-    </section>
+  <main class="home">
+    <div class="feed-col" id="browse">
+      <div class="stories" id="chips" role="group" aria-label="Category"></div>
 
-    <div class="stat-strip" id="stats">
-      <div class="stat-tile tone-lost"><span class="ic" id="ic-lost"></span><div><div class="num" id="stat-lost">–</div><div class="label">Items lost</div></div></div>
-      <div class="stat-tile tone-found"><span class="ic" id="ic-found"></span><div><div class="num" id="stat-found">–</div><div class="label">Items found</div></div></div>
-      <div class="stat-tile tone-primary"><span class="ic" id="ic-week"></span><div><div class="num" id="stat-week">–</div><div class="label">Posted this week</div></div></div>
-    </div>
-
-    <section id="browse">
-      <div class="browse-head">
-        <div>
-          <h2>Browse items</h2>
-          <p class="muted" id="result-count" aria-live="polite">Loading…</p>
-        </div>
-        <div class="segment" role="tablist" aria-label="Item type">
-          <button role="tab" data-type="lost" aria-selected="true"><span class="dot"></span>Lost <span class="count" id="count-lost"></span></button>
-          <button role="tab" data-type="found" aria-selected="false"><span class="dot"></span>Found <span class="count" id="count-found"></span></button>
-        </div>
-      </div>
-
-      <div class="chips" id="chips" role="group" aria-label="Category"></div>
-
-      <form id="filters" class="toolbar">
-        <label>Location
-          <select name="location"><option value="">Anywhere on campus</option></select>
-        </label>
-        <label>From
-          <input type="date" name="from">
-        </label>
-        <label>To
-          <input type="date" name="to">
-        </label>
-        <label>Sort
-          <select name="sort">
-            <option value="">Newest first</option>
-            <option value="oldest">Oldest first</option>
-          </select>
-        </label>
-        <button type="reset" class="btn btn-ghost" id="clear-btn">Clear all</button>
+      <form class="search-bar" id="hero-search" role="search">
+        <span id="search-icon"></span>
+        <label class="sr-only" for="q">Search items</label>
+        <input id="q" name="q" type="search" placeholder="Search “black wallet”, “calculator”, “hostel keys”…" autocomplete="off">
       </form>
 
-      <div id="grid" class="grid"></div>
-      <div class="center"><button id="more" class="btn btn-ghost" hidden>Load more</button></div>
-    </section>
-
-    <section class="how" aria-labelledby="how-title">
-      <h2 id="how-title">How it works</h2>
-      <p>Three steps from “I lost it” to “I got it back”.</p>
-      <div class="steps">
-        <div class="step-card"><div class="ic" id="ic-step1"></div><h3>Report it</h3><p>Post what you lost or found with a photo, the place and the date. It takes under a minute.</p></div>
-        <div class="step-card"><div class="ic" id="ic-step2"></div><h3>Prove it's yours</h3><p>Claimants answer a question only the real owner would know, so items go back to the right person.</p></div>
-        <div class="step-card"><div class="ic" id="ic-step3"></div><h3>Meet &amp; return</h3><p>Chat in the app and meet somewhere safe on campus, like the Security Office.</p></div>
+      <div class="feed-tabs segment" role="tablist" aria-label="Item type">
+        <button role="tab" data-type="lost" aria-selected="true"><span class="dot"></span>Lost <span class="count" id="count-lost"></span></button>
+        <button role="tab" data-type="found" aria-selected="false"><span class="dot"></span>Found <span class="count" id="count-found"></span></button>
       </div>
-    </section>
+
+      <details class="filter-box">
+        <summary>More filters <span id="filter-icon"></span></summary>
+        <form id="filters" class="toolbar">
+          <label>Location
+            <select name="location"><option value="">Anywhere on campus</option></select>
+          </label>
+          <label>Sort
+            <select name="sort">
+              <option value="">Newest first</option>
+              <option value="oldest">Oldest first</option>
+            </select>
+          </label>
+          <label>From
+            <input type="date" name="from">
+          </label>
+          <label>To
+            <input type="date" name="to">
+          </label>
+          <button type="reset" class="btn btn-ghost btn-sm" id="clear-btn">Clear all</button>
+        </form>
+      </details>
+
+      <p class="muted feed-count" id="result-count" aria-live="polite">Loading…</p>
+      <div id="grid" class="feed"></div>
+      <div class="center"><button id="more" class="btn btn-ghost" hidden>Load more</button></div>
+    </div>
+
+    <aside class="home-side" aria-label="Campus activity">
+      <div class="side-me">
+        <span class="ring"><span class="brand-icon" id="side-logo"></span></span>
+        <div><strong>Campus Lost &amp; Found</strong><span>Reuniting people with their stuff</span></div>
+      </div>
+
+      <p class="side-title">Campus activity</p>
+      <ul class="side-list" id="stats">
+        <li class="tone-lost"><span class="ic" id="ic-lost"></span><div><strong id="stat-lost">–</strong><span>items lost</span></div></li>
+        <li class="tone-found"><span class="ic" id="ic-found"></span><div><strong id="stat-found">–</strong><span>items found</span></div></li>
+        <li class="tone-primary"><span class="ic" id="ic-week"></span><div><strong id="stat-week">–</strong><span>posted this week</span></div></li>
+      </ul>
+
+      <p class="side-title">Popular</p>
+      <div class="quick">
+        <button type="button" data-quick="ID Card">🪪 ID cards</button>
+        <button type="button" data-quick="Keys">🔑 Keys</button>
+        <button type="button" data-quick="Electronics">💻 Electronics</button>
+        <button type="button" data-quick="Water Bottle">🥤 Bottles</button>
+      </div>
+
+      <p class="side-title">How it works</p>
+      <ul class="side-list">
+        <li><span class="ic" id="ic-step1"></span><div><strong>Report it</strong><span>Post with a photo, place and date.</span></div></li>
+        <li><span class="ic" id="ic-step2"></span><div><strong>Prove it's yours</strong><span>Answer a question only the owner knows.</span></div></li>
+        <li><span class="ic" id="ic-step3"></span><div><strong>Meet &amp; return</strong><span>Chat in the app, meet somewhere safe.</span></div></li>
+      </ul>
+    </aside>
   </main>
 
   <script type="module">
@@ -102,9 +91,9 @@
 
     // Static icons
     const setIcon = (id, name, size = 22) => (document.getElementById(id).innerHTML = icon(name, size));
-    setIcon("search-icon", "search", 20);
-    setIcon("ic-lost", "alert"); setIcon("ic-found", "sparkle"); setIcon("ic-week", "trending");
-    setIcon("ic-step1", "camera"); setIcon("ic-step2", "shield"); setIcon("ic-step3", "chat");
+    setIcon("search-icon", "search", 16); setIcon("filter-icon", "chevronRight", 16); setIcon("side-logo", "search", 20);
+    setIcon("ic-lost", "alert", 20); setIcon("ic-found", "sparkle", 20); setIcon("ic-week", "trending", 20);
+    setIcon("ic-step1", "camera", 20); setIcon("ic-step2", "shield", 20); setIcon("ic-step3", "chat", 20);
 
     const PAGE_SIZE = 20;
     const form = document.getElementById("filters");
@@ -121,12 +110,12 @@
     let category = "";
 
     fillSelect(form.location, LOCATIONS);
-    grid.innerHTML = skeletonCards(8);
+    grid.innerHTML = skeletonCards(3);
     await initPage();
 
     // Category chips
     chips.innerHTML = [["", "✨", "All"], ...CATEGORIES.map((c) => [c, categoryEmoji(c), c])]
-      .map(([value, emoji, label]) => `<button type="button" class="chip" data-cat="${escapeHtml(value)}" aria-pressed="false">${emoji} ${escapeHtml(label)}</button>`)
+      .map(([value, emoji, label]) => `<button type="button" class="chip story" data-cat="${escapeHtml(value)}" aria-pressed="false"><span class="story-ring"><span>${emoji}</span></span><span class="story-label">${escapeHtml(label)}</span></button>`)
       .join("");
     const selectChip = () => chips.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.cat === category)));
 
@@ -207,7 +196,7 @@
       category = b.dataset.quick;
       selectChip();
       refresh();
-      document.getElementById("browse").scrollIntoView({ behavior: "smooth" });
+      document.getElementById("grid").scrollIntoView({ behavior: "smooth" });
     }));
     heroForm.addEventListener("submit", (e) => {
       e.preventDefault();

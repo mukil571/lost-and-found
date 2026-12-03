@@ -12,17 +12,19 @@
   <main class="container" id="root">
     <div class="detail" aria-hidden="true">
       <div class="detail-media sk"></div>
-      <div>
-        <div class="sk" style="width:30%;height:14px"></div>
-        <div class="sk" style="width:80%;height:34px;margin:1rem 0"></div>
-        <div class="sk" style="width:100%;height:120px"></div>
+      <div class="detail-side">
+        <div class="post-head"><span class="avatar sk"></span><div class="grow"><div class="sk" style="width:40%;height:12px"></div></div></div>
+        <div class="detail-body">
+          <div class="sk" style="width:80%;height:18px"></div>
+          <div class="sk" style="width:100%;height:90px"></div>
+        </div>
       </div>
     </div>
   </main>
 
   <script type="module">
     import {
-      initPage, escapeHtml, formatDate, badges, claimBadge, photoHtml, toast, icon, avatar,
+      initPage, escapeHtml, formatDate, badges, claimBadge, photoHtml, toast, icon, avatar, avatarRing,
       categoryEmoji, statusTimeline, timeAgo, emptyState,
     } from "./js/ui.js";
     import { getItem, setItemStatus, deleteItem, reportItem } from "./js/items.js";
@@ -45,38 +47,42 @@
       document.title = `${item.title} · Campus Lost & Found`;
       const lost = item.type === "lost";
       root.innerHTML = `
-        <nav class="breadcrumb" aria-label="Breadcrumb">
-          <a href="index.html">Browse</a>${icon("chevronRight", 14)}
-          <a href="index.html?type=${item.type}">${lost ? "Lost" : "Found"} items</a>${icon("chevronRight", 14)}
-          <span class="trunc">${escapeHtml(item.title)}</span>
-        </nav>
         <article class="detail">
           <div class="detail-media">
             ${photoHtml(item)}
             <span class="type-pill ${item.type}">${lost ? "Lost" : "Found"}</span>
             ${item.atOffice ? `<span class="office-pill">${icon("shield", 13)} At security office</span>` : ""}
           </div>
-          <div>
-            <div>${badges(item)}</div>
-            <h1 class="detail-title">${escapeHtml(item.title)}</h1>
-            <p class="detail-sub">${categoryEmoji(item.category)} ${escapeHtml(item.category)} · posted ${timeAgo(item.createdAt)}</p>
+          <div class="detail-side">
+            <header class="post-head">
+              ${avatarRing(item.ownerName)}
+              <div class="grow">
+                <div class="post-user"><strong class="trunc">${escapeHtml(item.ownerName)}</strong></div>
+                <div class="post-loc trunc">${escapeHtml(item.location)}</div>
+              </div>
+              <a class="icon-btn" href="index.html?type=${item.type}" aria-label="Back to ${lost ? "lost" : "found"} items" title="Close">${icon("x", 22)}</a>
+            </header>
+            <div class="detail-body">
+              <div class="caption-row">
+                ${avatar(item.ownerName)}
+                <div class="grow">
+                  <span class="cap-user">${escapeHtml(item.ownerName)}</span>
+                  <h1 class="detail-title">${escapeHtml(item.title)}</h1>
+                  ${item.description ? `<p class="description">${escapeHtml(item.description)}</p>` : ""}
+                  <p class="detail-sub">${categoryEmoji(item.category)} ${escapeHtml(item.category)} · ${timeAgo(item.createdAt)}</p>
+                  <div>${badges(item)}</div>
+                </div>
+              </div>
 
-            ${item.status !== "removed" ? statusTimeline(item) : ""}
+              ${item.status !== "removed" ? statusTimeline(item) : ""}
 
-            <div class="fact-grid">
-              <div class="fact"><span class="ic">${icon("pin")}</span><div><small>${lost ? "Last seen at" : "Found at"}</small><strong>${escapeHtml(item.location)}</strong></div></div>
-              <div class="fact"><span class="ic">${icon("calendar")}</span><div><small>${lost ? "Date lost" : "Date found"}</small><strong>${formatDate(item.date)}</strong></div></div>
+              <div class="fact-grid">
+                <div class="fact"><span class="ic">${icon("pin")}</span><div><small>${lost ? "Last seen at" : "Found at"}</small><strong>${escapeHtml(item.location)}</strong></div></div>
+                <div class="fact"><span class="ic">${icon("calendar")}</span><div><small>${lost ? "Date lost" : "Date found"}</small><strong>${formatDate(item.date)}</strong></div></div>
+              </div>
+              ${item.atOffice ? `<p class="notice">${icon("shield")} <span>This item is kept at the Security Office.</span></p>` : ""}
             </div>
-
-            ${item.description ? `<p class="section-label">Description</p><p class="description">${escapeHtml(item.description)}</p>` : ""}
-
-            <p class="section-label">Posted by</p>
-            <div class="poster">
-              ${avatar(item.ownerName, "avatar-lg")}
-              <div><strong>${escapeHtml(item.ownerName)}</strong><span>${item.atOffice ? "Item is kept at the Security Office" : `Posted on ${formatDate(item.createdAt)}`}</span></div>
-            </div>
-
-            <div id="actions"></div>
+            <div id="actions" class="detail-actions"></div>
           </div>
         </article>`;
       renderActions();
