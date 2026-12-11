@@ -52,6 +52,10 @@ const ICONS = {
   lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   rotate: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  heart: '<path d="M12 20s-7-4.4-9-9.2C1.6 7.3 4 4 7.4 4c2 0 3.6 1.1 4.6 2.6C13 5.1 14.6 4 16.6 4 20 4 22.4 7.3 21 10.8 19 15.6 12 20 12 20z"/>',
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
+  arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  arrowUpRight: '<path d="M7 17 17 7M8 7h9v9"/>',
 };
 
 export function icon(name, size = 18) {
@@ -94,53 +98,42 @@ function renderNavbar({ user, profile }) {
   if (!el) return;
   const page = location.pathname.split("/").pop() || "index.html";
   const name = profile?.name || user?.email || "";
-  const links = [["index.html", "Browse", "search"]];
-  if (user) links.push(["my-items.html", "My items", "box"], ["messages.html", "Messages", "chat"]);
-  if (profile?.role === "admin") links.push(["admin.html", "Admin", "shield"]);
+  const links = [["index.html", "Home"]];
+  if (user) links.push(["my-items.html", "My items"], ["messages.html", "Messages"]);
+  if (profile?.role === "admin") links.push(["admin.html", "Admin"]);
 
   el.innerHTML = `
-    <div class="topbar">
-      <button class="icon-btn" id="menu-btn" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">${icon("menu")}</button>
-      <a class="brand" href="index.html"><span class="logo">${icon("search", 14)}</span>Lost &amp; Found</a>
-      <a class="icon-btn" href="post.html" aria-label="Report item">${icon("plus")}</a>
-    </div>
-    <div class="backdrop" id="backdrop" hidden></div>
-    <aside class="sidebar" id="sidebar">
-      <a class="brand" href="index.html">
-        <span class="logo">${icon("search", 14)}</span>
-        <span>Lost &amp; Found<small>Campus</small></span>
-      </a>
-      <a class="btn btn-primary btn-block" href="post.html">${icon("plus", 16)} Report item</a>
-      <nav aria-label="Main">
-        <p class="nav-heading">Workspace</p>
-        <ul class="nav-links">
-          ${links.map(([href, text, ic]) => `
-            <li><a href="${href}" ${page === href ? 'aria-current="page"' : ""}>${icon(ic, 16)}<span>${text}</span></a></li>`).join("")}
-        </ul>
+    <div class="nav-wrap">
+      <nav class="nav" aria-label="Main">
+        <a class="brand" href="index.html"><span class="logo">${icon("heart", 16)}</span><span>Campus Lost &amp; Found<i>.</i></span></a>
+        <button class="nav-toggle icon-btn" aria-expanded="false" aria-controls="nav-menu" aria-label="Open menu">${icon("menu")}</button>
+        <div class="nav-menu" id="nav-menu">
+          <ul class="nav-links">
+            ${links.map(([href, text]) => `<li><a href="${href}" ${page === href ? 'aria-current="page"' : ""}>${text}</a></li>`).join("")}
+          </ul>
+          <div class="nav-actions">
+            ${user
+              ? `<a class="btn btn-primary btn-sm" href="post.html">${icon("plus", 15)} Report item</a>
+                 <span class="user-chip" title="${escapeHtml(user.email)}">${avatar(name, "avatar-sm")}<span class="trunc">${escapeHtml(name.split(" ")[0])}</span></span>
+                 <button class="icon-btn" id="logout-btn" aria-label="Log out" title="Log out">${icon("logout", 17)}</button>`
+              : `<a class="nav-login" href="login.html">Log in</a>
+                 <a class="btn btn-primary btn-sm" href="login.html#signup">Get started ${icon("arrowRight", 15)}</a>`}
+          </div>
+        </div>
       </nav>
-      <div class="sidebar-foot">
-        ${user
-          ? `<div class="me">${avatar(name, "avatar-sm")}<div class="grow"><strong class="trunc">${escapeHtml(name)}</strong><span class="trunc">${escapeHtml(user.email)}</span></div>
-               <button class="icon-btn" id="logout-btn" aria-label="Log out" title="Log out">${icon("logout", 16)}</button></div>`
-          : `<a class="btn btn-ghost btn-block" href="login.html">Log in</a>`}
-      </div>
-    </aside>
+    </div>
     ${!IS_CONFIGURED ? `
       <div class="banner">${icon("alert", 16)} Supabase isn't connected yet — add your project URL and anon key to js/supabase-client.js (see README).</div>` : ""}
     ${user && !user.emailVerified ? `
       <div class="banner">${icon("mail", 16)} Please verify your email address — check your inbox.
         <button class="btn-link" id="resend-btn">Resend email</button></div>` : ""}`;
 
-  const sidebar = el.querySelector("#sidebar");
-  const backdrop = el.querySelector("#backdrop");
-  const menuBtn = el.querySelector("#menu-btn");
-  const setOpen = (open) => {
-    sidebar.classList.toggle("open", open);
-    backdrop.hidden = !open;
-    menuBtn.setAttribute("aria-expanded", String(open));
-  };
-  menuBtn.addEventListener("click", () => setOpen(!sidebar.classList.contains("open")));
-  backdrop.addEventListener("click", () => setOpen(false));
+  const nav = el.querySelector(".nav");
+  const toggle = el.querySelector(".nav-toggle");
+  toggle.addEventListener("click", () => {
+    const open = nav.classList.toggle("open");
+    toggle.setAttribute("aria-expanded", String(open));
+  });
 
   el.querySelector("#logout-btn")?.addEventListener("click", async () => {
     await logOut();
@@ -160,7 +153,11 @@ function renderFooter() {
   if (document.querySelector(".site-footer")) return;
   document.body.insertAdjacentHTML("beforeend", `
     <footer class="site-footer">
-      Campus Lost &amp; Found · Can't meet the owner? Hand found items to the Security Office.
+      <div class="footer-inner">
+        <a class="brand" href="index.html"><span class="logo">${icon("heart", 14)}</span><span>Campus Lost &amp; Found<i>.</i></span></a>
+        <p>Made with care for our campus community. Can't meet the owner? Hand found items to the Security Office.</p>
+        <p>© ${new Date().getFullYear()}</p>
+      </div>
     </footer>`);
 }
 
@@ -262,28 +259,35 @@ export function photoHtml(item) {
 }
 
 export function itemCard(item) {
+  const lost = item.type === "lost";
   return `
-    <a class="row-item" href="item.html?id=${encodeURIComponent(item.id)}">
-      <span class="row-thumb">${photoHtml(item)}</span>
-      <span class="row-main">
-        <span class="row-title trunc">${escapeHtml(item.title)}</span>
-        <span class="row-meta">
-          <span>${categoryEmoji(item.category)} ${escapeHtml(item.category)}</span>
+    <a class="card" href="item.html?id=${encodeURIComponent(item.id)}">
+      <div class="card-media">
+        ${photoHtml(item)}
+        <span class="type-tag ${item.type}">${lost ? "Lost" : "Found"}</span>
+        ${item.atOffice ? `<span class="office-pill">${icon("shield", 12)} At security office</span>` : ""}
+      </div>
+      <div class="card-body">
+        <span class="card-cat">${escapeHtml(item.category)}</span>
+        <h3>${escapeHtml(item.title)}</h3>
+        <div class="card-meta">
           <span>${icon("pin", 13)}${escapeHtml(item.location)}</span>
-          <span>${icon("calendar", 13)}${formatDate(item.date)}</span>
-        </span>
-      </span>
-      <span class="row-status">${badges(item)}</span>
-      <span class="row-owner">${avatar(item.ownerName, "avatar-xs")}<span class="trunc">${escapeHtml(item.ownerName)}</span></span>
-      <span class="row-time">${timeAgo(item.createdAt)}</span>
+          <span>${icon("clock", 13)}${timeAgo(item.createdAt)}</span>
+        </div>
+        <span class="card-btn">View details ${icon("arrowRight", 14)}</span>
+      </div>
     </a>`;
 }
 
-export function skeletonCards(n = 6) {
+export function skeletonCards(n = 8) {
   return Array.from({ length: n }, () => `
-    <div class="row-item skeleton" aria-hidden="true">
-      <span class="row-thumb sk"></span>
-      <span class="row-main"><span class="sk" style="width:55%;height:13px"></span><span class="sk" style="width:35%;height:11px"></span></span>
+    <div class="card skeleton" aria-hidden="true">
+      <div class="card-media sk"></div>
+      <div class="card-body">
+        <span class="sk" style="width:35%;height:10px"></span>
+        <span class="sk" style="width:80%;height:15px;margin:.6rem 0"></span>
+        <span class="sk" style="width:55%;height:10px"></span>
+      </div>
     </div>`).join("");
 }
 

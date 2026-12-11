@@ -9,64 +9,145 @@
 </head>
 <body>
   <header id="navbar"></header>
-  <main class="container">
-    <div class="page-head">
-      <div>
-        <h1>Browse items</h1>
-        <p>Everything students and staff have reported lost or found around campus.</p>
+  <main>
+    <section class="container hero">
+      <div class="hero-text">
+        <p class="eyebrow">Your campus, your community</p>
+        <h1>Lost something?<br>Your campus is <em>here for you.</em></h1>
+        <p class="lead">Your wallet, keys, books or something special — your campus community is here to help bring it back.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary btn-lg" href="post.html"><span id="ic-plus"></span> Report lost item</a>
+          <a class="btn btn-ghost btn-lg" href="post.html?type=found">Report found item <span id="ic-arrow"></span></a>
+        </div>
+        <p class="trust"><span id="ic-trust"></span> Verified campus community
+          <span class="sep">·</span> <strong id="stat-lost">–</strong> lost
+          <span class="sep">·</span> <strong id="stat-found">–</strong> found
+          <span class="sep">·</span> <strong id="stat-week">–</strong> this week</p>
       </div>
-      <a class="btn btn-primary" href="post.html">Report item</a>
-    </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="hero-card">
+          <svg class="campus" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice">
+            <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe3ea"/><stop offset="1" stop-color="#eef3ea"/></linearGradient></defs>
+            <rect width="400" height="300" fill="url(#sky)"/>
+            <circle cx="330" cy="62" r="26" fill="#fff6dc"/>
+            <rect x="0" y="228" width="400" height="72" fill="#4f7d52"/>
+            <rect x="0" y="222" width="400" height="12" fill="#6a9a64"/>
+            <rect x="90" y="120" width="220" height="104" fill="#e9dcc4"/>
+            <rect x="40" y="148" width="60" height="76" fill="#b5654a"/><rect x="300" y="148" width="60" height="76" fill="#b5654a"/>
+            <polygon points="80,120 200,78 320,120" fill="#9b4f3a"/>
+            <polygon points="30,148 70,128 110,148" fill="#8a4434"/><polygon points="290,148 330,128 370,148" fill="#8a4434"/>
+            <rect x="192" y="48" width="16" height="36" fill="#e9dcc4"/><polygon points="188,50 200,36 212,50" fill="#9b4f3a"/>
+            <g fill="#7d93a3">
+              <rect x="108" y="136" width="14" height="22"/><rect x="132" y="136" width="14" height="22"/><rect x="156" y="136" width="14" height="22"/><rect x="230" y="136" width="14" height="22"/><rect x="254" y="136" width="14" height="22"/><rect x="278" y="136" width="14" height="22"/>
+              <rect x="108" y="176" width="14" height="22"/><rect x="132" y="176" width="14" height="22"/><rect x="156" y="176" width="14" height="22"/><rect x="230" y="176" width="14" height="22"/><rect x="254" y="176" width="14" height="22"/><rect x="278" y="176" width="14" height="22"/>
+              <rect x="52" y="164" width="12" height="18"/><rect x="76" y="164" width="12" height="18"/><rect x="312" y="164" width="12" height="18"/><rect x="336" y="164" width="12" height="18"/>
+            </g>
+            <rect x="184" y="170" width="32" height="54" rx="16" fill="#5b4636"/>
+            <g fill="#3f6b45"><circle cx="24" cy="214" r="22"/><circle cx="378" cy="210" r="26"/><circle cx="120" cy="226" r="14"/><circle cx="286" cy="226" r="14"/></g>
+            <rect x="196" y="234" width="8" height="66" fill="#d9c9a5"/>
+          </svg>
+          <div class="float-note n1"><span class="ic">✓</span><div><strong>Found something?</strong><small>Help it find its way home</small></div></div>
+          <div class="float-note n2"><span class="ic">⌚</span><div><strong>Looking for a watch?</strong><small>Your campus can help</small></div></div>
+          <p class="hero-caption"><span id="ic-heart"></span> One campus. Many hands helping.</p>
+        </div>
+      </div>
+    </section>
 
-    <div class="stats" id="stats">
-      <div class="stat-tile tone-lost"><span class="ic" id="ic-lost"></span><div><div class="num" id="stat-lost">–</div><div class="label">Lost items</div></div></div>
-      <div class="stat-tile tone-found"><span class="ic" id="ic-found"></span><div><div class="num" id="stat-found">–</div><div class="label">Found items</div></div></div>
-      <div class="stat-tile tone-primary"><span class="ic" id="ic-week"></span><div><div class="num" id="stat-week">–</div><div class="label">Posted this week</div></div></div>
-    </div>
+    <section class="container block">
+      <div class="block-head">
+        <div>
+          <p class="eyebrow">You don't have to remember everything</p>
+          <h2>Let's retrace <em>your steps.</em></h2>
+          <p class="muted">Which places did you visit? Pick one and we'll show what's been reported there.</p>
+        </div>
+        <button type="button" class="btn btn-ghost" data-loc="">I don't know where <span id="ic-arrow2"></span></button>
+      </div>
+      <div class="places">
+        <button type="button" class="place p1" data-loc="Library"><span class="place-art">📚</span><span class="place-info"><strong>Library</strong><small>Books, notes, ID cards</small></span></button>
+        <button type="button" class="place p2" data-loc="Canteen"><span class="place-art">🍽️</span><span class="place-info"><strong>Canteen</strong><small>Bottles, wallets, keys</small></span></button>
+        <button type="button" class="place p3" data-loc="Labs"><span class="place-art">🔬</span><span class="place-info"><strong>Labs</strong><small>Calculators, chargers</small></span></button>
+        <button type="button" class="place p4" data-loc="Main Block"><span class="place-art">🏫</span><span class="place-info"><strong>Classrooms</strong><small>Bags, jackets, stationery</small></span></button>
+      </div>
+      <p class="hint place-hint">💛 Not sure? That's completely okay. You can explore your entire campus too.</p>
+    </section>
 
-    <div class="browse">
-      <aside class="filter-panel" aria-label="Filters">
-        <form class="search" id="hero-search" role="search">
-          <span id="search-icon"></span>
-          <label class="sr-only" for="q">Search items</label>
-          <input id="q" name="q" type="search" placeholder="Search items…" autocomplete="off">
-        </form>
+    <section class="container block" id="browse">
+      <div class="block-head">
+        <div>
+          <p class="eyebrow">Every report brings someone closer</p>
+          <h2>Let's bring something <em>back home.</em></h2>
+          <p class="muted">Explore belongings reported by your campus community.</p>
+        </div>
+        <span class="pill-soft"><span class="dot"></span> Community listings</span>
+      </div>
 
+      <form class="search-bar" id="hero-search" role="search">
+        <span id="search-icon"></span>
+        <label class="sr-only" for="q">Search items</label>
+        <input id="q" name="q" type="search" placeholder="Search watches, notebooks, wallets…" autocomplete="off">
+        <button type="button" class="btn btn-soft btn-sm" id="filter-toggle" aria-expanded="false" aria-controls="filters"><span id="ic-filter"></span> Filters</button>
+      </form>
+
+      <form id="filters" class="filter-row" hidden>
+        <label>Location
+          <select name="location"><option value="">Anywhere on campus</option></select>
+        </label>
+        <label>From <input type="date" name="from"></label>
+        <label>To <input type="date" name="to"></label>
+        <label>Sort
+          <select name="sort">
+            <option value="">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </label>
+        <button type="reset" class="btn btn-ghost btn-sm" id="clear-btn">Clear all</button>
+      </form>
+
+      <div class="browse-bar">
         <div class="segment" role="tablist" aria-label="Item type">
-          <button role="tab" data-type="lost" aria-selected="true"><span class="dot"></span>Lost <span class="count" id="count-lost"></span></button>
-          <button role="tab" data-type="found" aria-selected="false"><span class="dot"></span>Found <span class="count" id="count-found"></span></button>
+          <button role="tab" data-type="lost" aria-selected="true">Lost <span class="count" id="count-lost"></span></button>
+          <button role="tab" data-type="found" aria-selected="false">Found <span class="count" id="count-found"></span></button>
         </div>
+        <p id="result-count" aria-live="polite">Loading…</p>
+      </div>
 
-        <p class="filter-label">Category</p>
-        <div class="cat-list" id="chips" role="group" aria-label="Category"></div>
+      <div class="chips" id="chips" role="group" aria-label="Category"></div>
+      <div id="grid" class="grid"></div>
+      <div class="center"><button id="more" class="btn btn-ghost" hidden>Load more</button></div>
+    </section>
 
-        <form id="filters" class="filter-form">
-          <p class="filter-label">Refine</p>
-          <label>Location
-            <select name="location"><option value="">Anywhere on campus</option></select>
-          </label>
-          <div class="row">
-            <label>From <input type="date" name="from"></label>
-            <label>To <input type="date" name="to"></label>
-          </div>
-          <label>Sort
-            <select name="sort">
-              <option value="">Newest first</option>
-              <option value="oldest">Oldest first</option>
-            </select>
-          </label>
-          <button type="reset" class="btn btn-ghost btn-sm" id="clear-btn">Clear all filters</button>
-        </form>
-      </aside>
-
-      <section id="browse" class="results">
-        <div class="results-head">
-          <p id="result-count" aria-live="polite">Loading…</p>
+    <section class="container block">
+      <div class="privacy-box">
+        <span class="ic" id="ic-privacy"></span>
+        <div>
+          <p class="eyebrow">Your safety comes first</p>
+          <h3>Find your belongings without compromising your privacy.</h3>
+          <p class="muted">Claims are checked with a question only the real owner can answer, and you talk inside the app — your email and phone number are never shown on listings.</p>
+          <ul class="checks"><li>✓ Verified answers</li><li>✓ In-app chat</li><li>✓ No public contact details</li></ul>
         </div>
-        <div id="grid" class="rows"></div>
-        <div class="center"><button id="more" class="btn btn-ghost" hidden>Load more</button></div>
-      </section>
-    </div>
+      </div>
+    </section>
+
+    <section class="container block center-head">
+      <p class="eyebrow">Simple, safe, supportive</p>
+      <h2>Finding your belongings, <em>made easier.</em></h2>
+      <div class="steps">
+        <div class="step-card"><span class="ic" id="ic-step1"></span><h3>Share what you lost</h3><p>Post a photo, the place and the date. It takes less than a minute.</p></div>
+        <div class="step-card"><span class="ic" id="ic-step2"></span><h3>Prove it's yours</h3><p>Answer a question only the real owner would know, so items go to the right person.</p></div>
+        <div class="step-card"><span class="ic" id="ic-step3"></span><h3>Bring it home</h3><p>Chat in the app and meet somewhere safe, like the Security Office.</p></div>
+      </div>
+    </section>
+
+    <section class="container block">
+      <div class="cta">
+        <div>
+          <h2>A little help can make a big difference.</h2>
+          <p>Found something on campus? Post it in under a minute and help it find its way back to its owner.</p>
+          <a class="btn btn-light" href="post.html?type=found">Report found item <span id="ic-arrow3"></span></a>
+        </div>
+        <div class="cta-badge"><span id="ic-cta"></span><small>Thank you for helping</small></div>
+      </div>
+    </section>
   </main>
 
   <script type="module">
@@ -79,8 +160,10 @@
 
     // Static icons
     const setIcon = (id, name, size = 22) => (document.getElementById(id).innerHTML = icon(name, size));
-    setIcon("search-icon", "search", 15);
-    setIcon("ic-lost", "alert", 16); setIcon("ic-found", "sparkle", 16); setIcon("ic-week", "trending", 16);
+    setIcon("search-icon", "search", 18); setIcon("ic-filter", "filter", 15);
+    setIcon("ic-plus", "plus", 16); setIcon("ic-arrow", "arrowRight", 16); setIcon("ic-arrow2", "arrowRight", 16); setIcon("ic-arrow3", "arrowRight", 16);
+    setIcon("ic-trust", "shield", 15); setIcon("ic-heart", "heart", 14); setIcon("ic-privacy", "shield", 22); setIcon("ic-cta", "heart", 30);
+    setIcon("ic-step1", "camera", 20); setIcon("ic-step2", "shield", 20); setIcon("ic-step3", "heart", 20);
 
     const PAGE_SIZE = 20;
     const form = document.getElementById("filters");
@@ -101,7 +184,7 @@
     await initPage();
 
     // Category chips
-    chips.innerHTML = [["", "🗂️", "All categories"], ...CATEGORIES.map((c) => [c, categoryEmoji(c), c])]
+    chips.innerHTML = [["", "✨", "All items"], ...CATEGORIES.map((c) => [c, categoryEmoji(c), c])]
       .map(([value, emoji, label]) => `<button type="button" class="chip" data-cat="${escapeHtml(value)}" aria-pressed="false"><span class="cat-emoji">${emoji}</span>${escapeHtml(label)}</button>`)
       .join("");
     const selectChip = () => chips.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.cat === category)));
@@ -196,6 +279,18 @@
     form.addEventListener("reset", (e) => { e.preventDefault(); clearAll(); });
     grid.addEventListener("click", (e) => { if (e.target.closest("[data-clear]")) clearAll(); });
     more.addEventListener("click", () => { shown += PAGE_SIZE; render(currentFilters()); });
+
+    // Filters panel toggle, and "retrace your steps" place cards
+    const filterToggle = document.getElementById("filter-toggle");
+    const showFilters = (open) => { form.hidden = !open; filterToggle.setAttribute("aria-expanded", String(open)); };
+    showFilters(["location", "from", "to", "sort"].some((n) => params.get(n)));
+    filterToggle.addEventListener("click", () => showFilters(form.hidden));
+    document.querySelectorAll("[data-loc]").forEach((b) => b.addEventListener("click", () => {
+      form.location.value = b.dataset.loc;
+      if (b.dataset.loc) showFilters(true);
+      refresh();
+      document.getElementById("browse").scrollIntoView({ behavior: "smooth" });
+    }));
 
     loadAll();
   </script>
