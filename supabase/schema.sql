@@ -106,7 +106,7 @@ create trigger on_auth_user_created
 create or replace function public.guard_profile_update()
 returns trigger language plpgsql set search_path = public as $$
 begin
-  if new.role is distinct from old.role and not public.is_admin() then
+  if new.role is distinct from old.role and not public.is_admin() and auth.uid() is not null then
     raise exception 'Only admins can change roles';
   end if;
   new.id := old.id;
@@ -124,7 +124,7 @@ create trigger guard_profile_update before update on public.profiles
 create or replace function public.guard_item_update()
 returns trigger language plpgsql set search_path = public as $$
 begin
-  if not public.is_admin() then
+  if not public.is_admin() and auth.uid() is not null then
     if old.status = 'removed' then raise exception 'This post was removed by an admin'; end if;
     if new.status = 'removed' then raise exception 'Only admins can remove posts'; end if;
     if new.at_office is distinct from old.at_office then raise exception 'Only admins can change the office flag'; end if;
@@ -309,11 +309,11 @@ grant execute on function public.is_user_banned(uuid) to anon, authenticated;
 create or replace function public.guard_profile_update()
 returns trigger language plpgsql set search_path = public as $$
 begin
-  if new.role is distinct from old.role and not public.is_admin() then
+  if new.role is distinct from old.role and not public.is_admin() and auth.uid() is not null then
     raise exception 'Only admins can change roles';
   end if;
   if (new.banned, new.ban_reason, new.banned_at) is distinct from (old.banned, old.ban_reason, old.banned_at)
-     and not public.is_admin() then
+     and not public.is_admin() and auth.uid() is not null then
     raise exception 'Only admins can ban or unban accounts';
   end if;
   if new.banned and not old.banned then

@@ -28,14 +28,15 @@ grant execute on function public.is_banned() to anon, authenticated;
 grant execute on function public.is_user_banned(uuid) to anon, authenticated;
 
 -- Only admins can change roles or bans; admins can't be banned.
+-- (Edits made from the Supabase dashboard / SQL Editor, where no user is signed in, are always allowed.)
 create or replace function public.guard_profile_update()
 returns trigger language plpgsql set search_path = public as $$
 begin
-  if new.role is distinct from old.role and not public.is_admin() then
+  if new.role is distinct from old.role and not public.is_admin() and auth.uid() is not null then
     raise exception 'Only admins can change roles';
   end if;
   if (new.banned, new.ban_reason, new.banned_at) is distinct from (old.banned, old.ban_reason, old.banned_at)
-     and not public.is_admin() then
+     and not public.is_admin() and auth.uid() is not null then
     raise exception 'Only admins can ban or unban accounts';
   end if;
   if new.banned and not old.banned then
@@ -48,6 +49,25 @@ begin
   new.id := old.id;
   new.email := old.email;
   new.created_at := old.created_at;
+  return new;
+end;
+$$;
+
+
+-- Owners can edit their post but not un-remove it or flip the office flag.
+-- (Edits made from the Supabase dashboard / SQL Editor, where no user is signed in, are always allowed.)
+create or replace function public.guard_item_update()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if not public.is_admin() and auth.uid() is not null then
+    if old.status = 'removed' then raise exception 'This post was removed by an admin'; end if;
+    if new.status = 'removed' then raise exception 'Only admins can remove posts'; end if;
+    if new.at_office is distinct from old.at_office then raise exception 'Only admins can change the office flag'; end if;
+  end if;
+  new.owner_id := old.owner_id;
+  new.created_at := old.created_at;
+  new.updated_at := now();
+  if new.status = 'returned' and old.status is distinct from 'returned' then new.returned_at := now(); end if;
   return new;
 end;
 $$;
