@@ -50,6 +50,12 @@ Sign up on the site. Then, in Supabase, open **Table Editor → profiles**, chan
 ### 5. Go live with GitHub Pages
 On GitHub, open the repository's **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**, then set the branch to **main** and the folder to **/ (root)**. After a minute the site is live at `https://<your-username>.github.io/lost-and-found/`, and every push to `main` updates it.
 
+## Moderation
+- Any signed-in user can **report a post** from its page (reason + optional details). Each person can report a post once.
+- Admins see open reports on the **Admin** page, grouped by post, and can **Remove post**, **Ban** the poster, or **Dismiss**. Reports are kept with their outcome.
+- A **banned** account can't post, claim, chat or report, sees a "suspended" banner, and its posts are hidden from everyone else. Admins can **Unban** from the Users table, which brings the posts back. Admins can't be banned.
+- Existing projects: run [`supabase/moderation.sql`](supabase/moderation.sql) once in the SQL Editor to add this. (New projects get it from `schema.sql`.)
+
 ## How the data is protected
 All access rules live in [`supabase/schema.sql`](supabase/schema.sql) as Postgres Row Level Security policies and triggers:
 - Anyone can browse open items. Posts removed by an admin are visible only to their owner and to admins.

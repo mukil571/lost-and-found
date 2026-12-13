@@ -88,7 +88,8 @@
             <h2>${item.type === "found" ? "Is this yours?" : "Have you seen this?"}</h2>
             <p class="muted">Log in to ${item.type === "found" ? "claim this item" : "tell the owner you found it"}. It's free and takes a few seconds.</p>
             <a class="btn btn-primary btn-lg btn-block" href="login.html?next=${loginNext}">Log in to continue</a>
-          </div>`;
+          </div>
+          <p class="report-login"><a href="login.html?next=${loginNext}">${icon("flag", 14)} Log in to report this post</a></p>`;
         return;
       }
 
@@ -143,20 +144,30 @@
         html = `<div class="panel"><p class="muted">This item is no longer available to claim.</p></div>`;
       }
 
+      if (session.profile?.banned) {
+        box.innerHTML = `<div class="panel"><p class="notice notice-danger">${icon("alert")} <span>Your account has been suspended by an admin, so you can't claim items or report posts.</span></p></div>`;
+        return;
+      }
+
       html += `
         <details class="report">
           <summary>${icon("flag", 15)} Report this post</summary>
-          <form id="report-form">
+          <form id="report-form" class="report-form">
+            <p class="hint">Reports are anonymous to the poster. An admin will review it and can remove the post or ban the account.</p>
             <label>Reason
               <select name="reason" required>
                 <option value="">Choose a reason…</option>
                 <option>Spam or fake post</option>
-                <option>Inappropriate content</option>
+                <option>Inappropriate or offensive</option>
                 <option>Contains personal information</option>
+                <option>Scam or suspicious</option>
                 <option>Other</option>
               </select>
             </label>
-            <button class="btn btn-ghost" type="submit">Send report</button>
+            <label>Tell us more <span class="hint">(optional)</span>
+              <textarea name="details" rows="2" maxlength="500" placeholder="What's wrong with this post?"></textarea>
+            </label>
+            <button class="btn btn-danger" type="submit">${icon("flag", 15)} Send report</button>
           </form>
         </details>`;
       box.innerHTML = html;
@@ -178,8 +189,8 @@
       document.getElementById("report-form").addEventListener("submit", async (e) => {
         e.preventDefault();
         try {
-          await reportItem(item, uid, e.target.reason.value);
-          e.target.closest("details").outerHTML = `<p class="hint" style="margin-top:1rem">Thanks — an admin will review this post.</p>`;
+          await reportItem(item, uid, e.target.reason.value, e.target.details.value.trim());
+          e.target.closest("details").outerHTML = `<p class="notice" style="margin-top:1rem">${icon("check")} <span>Thanks for reporting — an admin will review this post.</span></p>`;
         } catch (err) {
           toast(err.message, "error");
         }

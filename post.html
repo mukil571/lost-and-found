@@ -14,9 +14,14 @@
     <p class="eyebrow">We're here to help</p>
     <h1 id="page-title">Report a lost item</h1>
     <p class="page-sub" id="page-sub">Tell us a little about it. Your campus community can help bring it home.</p>
+    <p class="type-switch" id="type-switch" hidden>
+      <span id="type-word-wrap">Reporting a <strong id="type-word">lost</strong> item</span>
+      <span class="sep">·</span>
+      <button type="button" class="btn-link" id="switch-type">Switch to found</button>
+    </p>
 
       <form id="post-form" class="form-card">
-        <section class="form-section">
+        <section class="form-section" id="type-step">
           <div class="sec-head"><span class="step-num">01</span><div><h2>What happened?</h2><p>Did you lose something, or find something?</p></div></div>
           <fieldset class="type-cards">
             <legend class="sr-only">Lost or found</legend>
@@ -73,7 +78,7 @@
         </section>
 
         <section class="form-section">
-          <div class="sec-head"><span class="step-num">0<span id="photo-step">4</span></span><div><h2>Upload an item photo</h2><p>A clear photograph can make identification easier. Photo upload is optional.</p></div></div>
+          <div class="sec-head"><span class="step-num">04</span><div><h2>Upload an item photo</h2><p>A clear photograph can make identification easier. Photo upload is optional.</p></div></div>
           <label class="dropzone" id="dropzone">
             <input type="file" name="photo" accept="image/*">
             <span id="drop-content">
@@ -125,12 +130,20 @@
     form.date.value = todayISO();
     document.getElementById("office-box").hidden = !isAdmin;
 
+    // Number the visible sections 01, 02, …
+    function renumber() {
+      [...form.querySelectorAll(".form-section")].filter((s) => !s.hidden)
+        .forEach((s, i) => (s.querySelector(".step-num").textContent = String(i + 1).padStart(2, "0")));
+    }
+
     function updateTypeFields() {
       const found = form.type.value === "found";
       document.getElementById("date-label").textContent = found ? "Date found" : "Date lost";
       document.getElementById("location-label").textContent = found ? "Where did you find it?" : "Where did you lose it?";
       document.getElementById("question-box").hidden = !found;
-      document.getElementById("photo-step").textContent = found ? "5" : "4";
+      document.getElementById("type-word").textContent = found ? "found" : "lost";
+      document.getElementById("switch-type").textContent = found ? "Switch to lost" : "Switch to found";
+      renumber();
       if (!params.get("edit")) document.getElementById("page-title").textContent = found ? "Report a found item" : "Report a lost item";
     }
     form.addEventListener("change", (e) => {
@@ -175,10 +188,22 @@
     } else if (params.get("office") && isAdmin) {
       form.office.checked = true;
       form.type.value = "found";
-    } else if (params.get("type") === "found") {
-      form.type.value = "found";
+    } else if (params.get("type") === "found" || params.get("type") === "lost") {
+      // The type was already chosen on the home page — don't ask again.
+      form.type.value = params.get("type");
+      document.getElementById("type-step").hidden = true;
+      document.getElementById("type-switch").hidden = false;
     }
+    document.getElementById("switch-type").addEventListener("click", () => {
+      form.type.value = form.type.value === "found" ? "lost" : "found";
+      updateTypeFields();
+    });
     updateTypeFields();
+
+    if (profile?.banned) {
+      form.innerHTML = `<p class="notice notice-danger" style="margin:1.5rem 0">${icon("alert")} <span>Your account has been suspended by an admin, so you can't post items.</span></p>`;
+      document.getElementById("type-switch").hidden = true;
+    }
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();

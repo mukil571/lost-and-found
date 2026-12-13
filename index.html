@@ -16,7 +16,7 @@
         <h1>Lost something?<br>Your campus is <em>here for you.</em></h1>
         <p class="lead">Your wallet, keys, books or something special — your campus community is here to help bring it back.</p>
         <div class="hero-actions">
-          <a class="btn btn-primary btn-lg" href="post.html"><span id="ic-plus"></span> Report lost item</a>
+          <a class="btn btn-primary btn-lg" href="post.html?type=lost"><span id="ic-plus"></span> Report lost item</a>
           <a class="btn btn-ghost btn-lg" href="post.html?type=found">Report found item <span id="ic-arrow"></span></a>
         </div>
         <p class="trust"><span id="ic-trust"></span> Verified campus community
@@ -85,6 +85,8 @@
         <span id="search-icon"></span>
         <label class="sr-only" for="q">Search items</label>
         <input id="q" name="q" type="search" placeholder="Search watches, notebooks, wallets…" autocomplete="off">
+        <label class="sr-only" for="category">Category</label>
+        <select id="category" class="cat-select"></select>
         <button type="button" class="btn btn-soft btn-sm" id="filter-toggle" aria-expanded="false" aria-controls="filters"><span id="ic-filter"></span> Filters</button>
       </form>
 
@@ -111,7 +113,6 @@
         <p id="result-count" aria-live="polite">Loading…</p>
       </div>
 
-      <div class="chips" id="chips" role="group" aria-label="Category"></div>
       <div id="grid" class="grid"></div>
       <div class="center"><button id="more" class="btn btn-ghost" hidden>Load more</button></div>
     </section>
@@ -172,7 +173,7 @@
     const grid = document.getElementById("grid");
     const count = document.getElementById("result-count");
     const more = document.getElementById("more");
-    const chips = document.getElementById("chips");
+    const chips = document.getElementById("category");
     const tabs = document.querySelectorAll('[role="tab"]');
     const cache = {};
     let results = [];
@@ -183,11 +184,11 @@
     grid.innerHTML = skeletonCards(8);
     await initPage();
 
-    // Category chips
-    chips.innerHTML = [["", "✨", "All items"], ...CATEGORIES.map((c) => [c, categoryEmoji(c), c])]
-      .map(([value, emoji, label]) => `<button type="button" class="chip" data-cat="${escapeHtml(value)}" aria-pressed="false"><span class="cat-emoji">${emoji}</span>${escapeHtml(label)}</button>`)
+    // Category dropdown
+    chips.innerHTML = [["", "All categories"], ...CATEGORIES.map((c) => [c, `${categoryEmoji(c)}  ${c}`])]
+      .map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`)
       .join("");
-    const selectChip = () => chips.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.cat === category)));
+    const selectChip = () => { chips.value = category; chips.classList.toggle("active", !!category); };
 
     // Restore state from the URL (?type=found&q=wallet&category=Keys ...)
     const params = new URLSearchParams(location.search);
@@ -242,7 +243,7 @@
           type === "lost" ? "Nobody has reported a lost item. Lucky campus!" : "Nothing has been handed in yet.",
           `<a class="btn btn-primary" href="post.html">Report an item</a>`);
       }
-      count.textContent = `${results.length} ${type} item${results.length === 1 ? "" : "s"}${active ? " match your search" : " waiting to be reunited"}`;
+      count.textContent = `${results.length} ${type} item${results.length === 1 ? "" : "s"}${active ? (results.length === 1 ? " matches your search" : " match your search") : " waiting to be reunited"}`;
       more.hidden = shown >= results.length;
     }
 
@@ -255,10 +256,8 @@
     }
 
     tabs.forEach((tab) => tab.addEventListener("click", () => { type = tab.dataset.type; refresh(); }));
-    chips.addEventListener("click", (e) => {
-      const chip = e.target.closest(".chip");
-      if (!chip) return;
-      category = chip.dataset.cat;
+    chips.addEventListener("change", () => {
+      category = chips.value;
       selectChip();
       refresh();
     });

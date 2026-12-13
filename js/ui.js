@@ -124,6 +124,8 @@ function renderNavbar({ user, profile }) {
     </div>
     ${!IS_CONFIGURED ? `
       <div class="banner">${icon("alert", 16)} Supabase isn't connected yet — add your project URL and anon key to js/supabase-client.js (see README).</div>` : ""}
+    ${profile?.banned ? `
+      <div class="banner banner-danger">${icon("alert", 16)} Your account has been suspended by an admin. You can't post, claim items or chat.</div>` : ""}
     ${user && !user.emailVerified ? `
       <div class="banner">${icon("mail", 16)} Please verify your email address — check your inbox.
         <button class="btn-link" id="resend-btn">Resend email</button></div>` : ""}`;

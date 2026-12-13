@@ -77,6 +77,10 @@ export async function listMyItems(uid) {
   return rows.map(fromRow);
 }
 
-export async function reportItem(item, uid, reason) {
-  must(await supabase.from("reports").insert({ item_id: item.id, item_title: item.title, reporter_id: uid, reason }));
+export async function reportItem(item, uid, reason, details = "") {
+  const res = await supabase.from("reports").insert({
+    item_id: item.id, item_title: item.title, reporter_id: uid, reason, details: details.slice(0, 500),
+  });
+  if (res.error?.code === "23505") throw new Error("You've already reported this post. An admin will review it.");
+  must(res);
 }
