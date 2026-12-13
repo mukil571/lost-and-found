@@ -60,13 +60,18 @@ export async function sendMessage(claimId, { user, profile }, text) {
 /** Loads the chat, then live-updates it. Returns an unsubscribe function. */
 export function watchMessages(claimId, callback, onError) {
   let messages = [];
+  let loadedOnce = false;
   const seen = new Set();
   const add = (rows) => {
+    let changed = !loadedOnce;
+    loadedOnce = true;
     for (const row of rows) {
       if (seen.has(row.id)) continue;
       seen.add(row.id);
       messages.push(fromRow(row));
+      changed = true;
     }
+    if (!changed) return; // don't re-render (and re-scroll) when nothing is new
     messages.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
     callback([...messages]);
   };
@@ -87,5 +92,9 @@ export function watchMessages(claimId, callback, onError) {
   }
   load();
 
-  return () => supabase.removeChannel(channel);
+  // Safety net: live updates occasionally miss a message right after connecting,
+  // so quietly re-check every few seconds while the chat is open and visible.
+  const poll = setInterval(() => { if (!document.hidden) load(); }, 5000);
+
+  return () => { clearInterval(poll); supabase.removeChannel(channel); };
 }

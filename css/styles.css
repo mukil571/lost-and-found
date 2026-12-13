@@ -617,3 +617,4 @@ td .actions { flex-wrap: nowrap; }
 .report-reasons li { padding: 0.55rem 0.8rem; border-radius: 10px; background: var(--surface-2); font-size: 0.9rem; }
 .report-reasons .hint { display: block; margin-top: 0.1rem; }
 .form-section[hidden] + .form-section { border-top: none; }
+details.report .report-form label { flex: none; }
